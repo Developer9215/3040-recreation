@@ -10,6 +10,8 @@ const MIN_SEATS = 3;
 const MAX_SEATS = 16;
 const MAX_WORD = 20;
 const AUDIO_EXT = new Set(['.mp3', '.m4a', '.aac', '.ogg', '.wav']);
+// 참가자에게 보여 줄 곡 이름: 확장자와 앞 번호("1. ", "02 - ", "3)" 등)를 뺀다. "2002년", "99 Problems"처럼 숫자 뒤에 기호가 없는 제목은 그대로 둔다.
+export const trackLabel = (file) => path.parse(file).name.replace(/^\d+\s*[.)\-_]\s*/, '') || path.parse(file).name;
 const word = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_WORD) : '');
 
 /** public/sounds/tracks 폴더의 음원 목록. 파일을 넣고 서버를 재시작하지 않아도 반영된다. */
@@ -93,7 +95,7 @@ export function createDetective(ctx, { tracksDir }) {
       }
 
       if (status === 'revealed') {
-        const label = (v) => (round.mode === 'music' ? path.parse(v).name : v);
+        const label = (v) => (round.mode === 'music' ? trackLabel(v) : v);
         view.reveal = {
           fakes: round.fakeSeats.map((seat) => ({
             seat,

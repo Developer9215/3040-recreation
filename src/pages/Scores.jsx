@@ -11,7 +11,7 @@ export default function Scores() {
         <p className="text-slate-400">서버에 연결하는 중…</p>
       ) : (
         <>
-          {score.final && <FinalTeams teams={score.final} />}
+          {score.final && <FinalTeams teams={score.final} includeMembers={score.includeMembers} />}
           {score.teams.length > 0 && (
             <section className="card flex flex-col gap-2">
               <h2 className="font-bold">{score.final ? '팀 점수 (팀에 직접 준 점수)' : '팀 점수'}</h2>
@@ -45,7 +45,7 @@ export default function Scores() {
 }
 
 /** 진행자가 공개한 최종 팀 순위 (팀 점수 + 팀원 개인 점수 합계) */
-function FinalTeams({ teams }) {
+function FinalTeams({ teams, includeMembers }) {
   const medal = ['🥇', '🥈', '🥉'];
   return (
     <section className="rounded-2xl bg-gradient-to-b from-amber-500 to-amber-700 p-4 text-slate-900">
@@ -60,7 +60,7 @@ function FinalTeams({ teams }) {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-lg font-black">{t.name}</span>
               <span className="text-xs text-slate-600">
-                팀 점수 {t.teamScore} + 개인 합계 {t.memberScore} ({t.members}명)
+                {includeMembers ? `팀 점수 ${t.teamScore} + 개인 합계 ${t.memberScore}` : '팀 점수만 반영'} ({t.members}명)
               </span>
             </span>
             <span className="font-mono text-2xl font-black">{t.score}점</span>

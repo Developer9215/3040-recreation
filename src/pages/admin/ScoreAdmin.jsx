@@ -117,6 +117,7 @@ function Row({ kind, id, rank, score, label, sub, dim, onEditTeam, onRemove }) {
 
 /** 최종 팀 점수 미리보기와 공개 버튼 */
 function FinalPanel({ score }) {
+  const { includeMembers } = score;
   const reveal = () => {
     if (!window.confirm('최종 팀 점수를 공개할까요? 모든 참가자 화면이 점수판으로 이동합니다.')) return;
     socket.emit('score:reveal', true);
@@ -128,6 +129,15 @@ function FinalPanel({ score }) {
         🏆 최종 팀 점수{' '}
         <span className="text-sm font-normal text-slate-400">{score.revealed ? '(참가자에게 공개 중)' : '(미리보기 — 아직 비공개)'}</span>
       </h2>
+      <label className="flex items-center gap-2 rounded-lg bg-slate-900 p-3 font-bold">
+        <input
+          type="checkbox"
+          className="h-5 w-5 accent-amber-400"
+          checked={includeMembers}
+          onChange={(e) => socket.emit('score:includeMembers', e.target.checked)}
+        />
+        개인 점수를 팀 점수에 합산
+      </label>
       <ol className="flex flex-col gap-1">
         {score.final.map((t) => (
           <li key={t.name} className="flex items-center gap-3 rounded-lg bg-slate-700/60 p-2">
@@ -135,7 +145,7 @@ function FinalPanel({ score }) {
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{t.name}</span>
               <span className="text-xs text-slate-400">
-                팀 점수 {t.teamScore} + 개인 합계 {t.memberScore} ({t.members}명)
+                {includeMembers ? `팀 점수 ${t.teamScore} + 개인 합계 ${t.memberScore}` : '팀 점수만 반영'} ({t.members}명)
               </span>
             </span>
             <span className="font-mono text-lg font-black text-amber-300">{t.score}점</span>
@@ -152,7 +162,10 @@ function FinalPanel({ score }) {
         </button>
       )}
       <p className="text-xs text-slate-400">
-        개인 점수는 그 참가자가 지금 속한 팀에 합산됩니다. 팀이 없는 참가자의 점수는 합산되지 않습니다. 공개 중에 점수를 바꾸면 바로 반영됩니다.
+        {includeMembers
+          ? '개인 점수는 그 참가자가 지금 속한 팀에 합산됩니다. 팀이 없는 참가자의 점수는 합산되지 않습니다. '
+          : '팀에 직접 준 점수만으로 순위를 매깁니다. 개인 점수는 개인 순위에만 쓰입니다. '}
+        공개 중에 점수나 합산 여부를 바꾸면 참가자 화면에 바로 반영됩니다.
       </p>
     </section>
   );

@@ -1,5 +1,6 @@
 // 누적 점수판: 진행자가 개인/팀에 점수를 부여·수정한다. 참가자 정보(이름·팀) 관리도 여기서 한다.
 // 최종 팀 점수 = 팀에 직접 준 점수 + 지금 그 팀에 속한 팀원들의 개인 점수 합계.
+// 진행자가 합산을 끄면 팀에 직접 준 점수만으로 순위를 매긴다.
 // 진행자가 [최종 팀 점수 공개]를 누르기 전에는 참가자에게 최종 합계를 보여 주지 않는다.
 import { assignRanks } from '../util.js';
 
@@ -10,6 +11,7 @@ export function createScore(ctx) {
   const playerScores = new Map(); // clientId -> 점수
   const teamScores = new Map(); // 팀 이름 -> 점수
   let revealed = false; // 최종 팀 점수 공개 여부
+  let includeMembers = true; // 최종 팀 점수에 팀원 개인 점수를 합산할지
 
   // kind에 맞는 점수표와 유효한 key인지 확인
   const target = (kind, key) => {
@@ -22,11 +24,12 @@ export function createScore(ctx) {
     name: 'score',
 
     // 서버 재시작 대비 저장/복구
-    snapshot: () => ({ players: [...playerScores], teams: [...teamScores], revealed }),
+    snapshot: () => ({ players: [...playerScores], teams: [...teamScores], revealed, includeMembers }),
     restore(data) {
       for (const [id, score] of data.players ?? []) playerScores.set(id, score);
       for (const [name, score] of data.teams ?? []) teamScores.set(name, score);
       revealed = !!data.revealed;
+      includeMembers = data.includeMembers !== false;
     },
 
     view(socket) {
@@ -56,6 +59,7 @@ export function createScore(ctx) {
       const byScore = (a, b) => b.score - a.score || a.name.localeCompare(b.name, 'ko');
       const view = {
         revealed,
+        includeMembers,
         teams: assignRanks(teams.sort(byScore), (t) => t.score),
         players: assignRanks(players.sort(byScore), (p) => p.score),
         final: null,
@@ -63,7 +67,7 @@ export function createScore(ctx) {
       // 최종 팀 순위: 진행자에게는 항상(미리보기), 참가자에게는 공개 후에만
       if (revealed || isAdmin) {
         const final = view.teams.map((t) => {
-          const memberScore = memberScores.get(t.name) ?? 0;
+          const memberScore = includeMembers ? (memberScores.get(t.name) ?? 0) : 0;
           return { name: t.name, members: t.members, mine: t.mine, teamScore: t.score, memberScore, score: t.score + memberScore };
         });
         view.final = assignRanks(final.sort(byScore), (t) => t.score);
@@ -89,6 +93,12 @@ export function createScore(ctx) {
 
       ctx.onAdmin(socket, 'score:reveal', (on) => {
         revealed = !!on;
+        ctx.broadcast(game);
+      });
+
+      // 최종 팀 점수 계산 방식: true면 팀 점수 + 개인 점수 합계, false면 팀 점수만
+      ctx.onAdmin(socket, 'score:includeMembers', (on) => {
+        includeMembers = !!on;
         ctx.broadcast(game);
       });
 
