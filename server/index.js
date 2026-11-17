@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { createSaver, loadData } from './util.js';
 import { createDetective } from './games/detective.js';
+import { createGuess } from './games/guess.js';
 import { createBingo } from './games/bingo.js';
 import { createBuzzer } from './games/buzzer.js';
 import { createTap } from './games/tap.js';
@@ -66,6 +67,7 @@ const ctx = {
 
 const games = [
   createDetective(ctx, { tracksDir: path.join(SOUNDS_DIR, 'tracks') }),
+  createGuess(ctx),
   createBingo(ctx),
   createBuzzer(ctx),
   createTap(ctx),

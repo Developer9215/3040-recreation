@@ -2,6 +2,7 @@
 export const SCREENS = [
   { path: '/', label: '홈' },
   { path: '/detective', label: '진짜?가짜!' },
+  { path: '/guess', label: '양세찬 게임' },
   { path: '/bingo', label: '빙고' },
   { path: '/buzzer', label: '버저' },
   { path: '/mini/tap', label: '터치 대결' },

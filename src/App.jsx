@@ -4,6 +4,7 @@ import { useStore } from './lib/socket.js';
 import InAppBanner from './components/InAppBanner.jsx';
 import Home from './pages/Home.jsx';
 import Detective from './pages/Detective.jsx';
+import Guess from './pages/Guess.jsx';
 import Bingo from './pages/Bingo.jsx';
 import Buzzer from './pages/Buzzer.jsx';
 import Mini from './pages/Mini.jsx';
@@ -49,6 +50,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/detective" element={<Detective />} />
+        <Route path="/guess" element={<Guess />} />
         <Route path="/bingo" element={<Bingo />} />
         <Route path="/buzzer" element={<Buzzer />} />
         <Route path="/mini" element={<Mini />} />
