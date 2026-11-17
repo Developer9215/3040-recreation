@@ -118,11 +118,12 @@ npm install
 #    같은 Wi-Fi의 스마트폰에서는 터미널에 표시되는 Network 주소로 접속
 npm run dev
 
-# 4. 배포용 실행 (Render/Railway 등: Build = npm install && npm run build, Start = npm start)
+# 4. 배포용 실행 (Render는 render.yaml 사용: Build = npm ci && npm run build, Start = npm start)
 npm run build
 npm start
 ```
 
+* **Render 배포:** 저장소의 `render.yaml`에 설정이 들어 있습니다. Render 대시보드에서 **New → Blueprint**를 눌러 이 저장소를 고르고, `ADMIN_PIN` 값만 입력하면 됩니다(무료 플랜, 싱가포르 지역, Node 22). 이후 `main`에 push하면 자동으로 다시 배포됩니다. 무료 플랜은 15분 동안 접속이 없으면 잠들고, 다시 깨어나는 데 1분 정도 걸리므로 행사 시작 몇 분 전에 주소를 한 번 열어 두세요. 서버가 재시작되면 저장 파일(`data/state.json`)도 사라집니다.
 * **진행자 화면 접속:** 주소는 기본 `/mc-3040`이며 `.env`의 `VITE_ADMIN_PATH`로 바꿀 수 있습니다(변경 후 재빌드). 접속 시 항상 PIN을 요구합니다. `.env`에 `ADMIN_PIN`을 지정하지 않으면 서버를 실행할 때마다 임의의 6자리 PIN이 서버 로그에 출력됩니다. PIN을 5회 틀리면 연결이 끊깁니다.
 * **개별 초기화:** 진행자는 명탐정 게임의 특정 자리를 비우거나, 빙고의 특정 참가자(빙고판·외침 기록)만 초기화할 수 있습니다.
 * **상태 저장:** 참가자 정보(이름·팀), 점수판, 빙고(빙고판·부른 숫자·외침 기록), 투표의 준비한 질문 목록은 `data/state.json`에 저장되어 서버를 재시작해도 유지됩니다. 그 밖의 게임(명탐정 게임 자리·설정, 버저, 미니게임 진행 상태)은 재시작하면 초기화됩니다. 재배포·재시작 때 디스크가 초기화되는 호스팅에서는 파일도 함께 사라집니다.
