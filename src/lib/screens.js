@@ -1,0 +1,14 @@
+// 참가자 화면 목록. 진행자의 '화면 보내기'에 쓰이며 server/games/nav.js의 목록과 일치해야 한다.
+export const SCREENS = [
+  { path: '/', label: '홈' },
+  { path: '/detective', label: '진짜?가짜!' },
+  { path: '/bingo', label: '빙고' },
+  { path: '/buzzer', label: '버저' },
+  { path: '/mini/tap', label: '터치 대결' },
+  { path: '/mini/reaction', label: '반응속도' },
+  { path: '/mini/timing', label: '초 맞히기' },
+  { path: '/mini/poll', label: '투표/OX' },
+  { path: '/scores', label: '점수판' },
+];
+
+export const seconds = (ms) => (ms / 1000).toFixed(2);

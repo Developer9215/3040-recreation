@@ -1,0 +1,31 @@
+import { Link } from 'react-router-dom';
+import { NameForm } from '../components/NameForm.jsx';
+
+const GAMES = [
+  { to: '/detective', emoji: '🕵️', title: '명탐정 게임: 진짜? 가짜!', desc: '나만 다른 음악·단어를 받은 가짜를 찾아라' },
+  { to: '/bingo', emoji: '🔢', title: '디지털 빙고', desc: '목표 줄 수를 먼저 채우고 외치기' },
+  { to: '/buzzer', emoji: '🔔', title: '버저', desc: '가장 먼저 누른 사람이 정답 기회' },
+  { to: '/mini', emoji: '🎮', title: '미니게임', desc: '터치 대결, 반응속도, 초 맞히기, 투표/OX' },
+  { to: '/scores', emoji: '🏅', title: '점수판', desc: '팀·개인 누적 점수' },
+];
+
+export default function Home() {
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-4">
+      <section className="card flex flex-col gap-3">
+        <h2 className="font-bold">내 이름 / 팀</h2>
+        <NameForm />
+      </section>
+
+      {GAMES.map((g) => (
+        <Link key={g.to} to={g.to} className="card flex items-center gap-4 active:bg-slate-700">
+          <span className="text-4xl">{g.emoji}</span>
+          <span>
+            <span className="block text-lg font-bold">{g.title}</span>
+            <span className="block text-sm text-slate-400">{g.desc}</span>
+          </span>
+        </Link>
+      ))}
+    </main>
+  );
+}

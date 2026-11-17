@@ -1,0 +1,126 @@
+// 누적 점수판: 진행자가 개인/팀에 점수를 부여·수정한다. 참가자 정보(이름·팀) 관리도 여기서 한다.
+// 최종 팀 점수 = 팀에 직접 준 점수 + 지금 그 팀에 속한 팀원들의 개인 점수 합계.
+// 진행자가 [최종 팀 점수 공개]를 누르기 전에는 참가자에게 최종 합계를 보여 주지 않는다.
+import { assignRanks } from '../util.js';
+
+const MAX_SCORE = 100000;
+const isScore = (n) => Number.isInteger(n) && Math.abs(n) <= MAX_SCORE;
+
+export function createScore(ctx) {
+  const playerScores = new Map(); // clientId -> 점수
+  const teamScores = new Map(); // 팀 이름 -> 점수
+  let revealed = false; // 최종 팀 점수 공개 여부
+
+  // kind에 맞는 점수표와 유효한 key인지 확인
+  const target = (kind, key) => {
+    if (kind === 'team') return typeof key === 'string' && key && key.length <= 20 ? teamScores : null;
+    if (kind === 'player') return ctx.profiles.has(key) ? playerScores : null;
+    return null;
+  };
+
+  const game = {
+    name: 'score',
+
+    // 서버 재시작 대비 저장/복구
+    snapshot: () => ({ players: [...playerScores], teams: [...teamScores], revealed }),
+    restore(data) {
+      for (const [id, score] of data.players ?? []) playerScores.set(id, score);
+      for (const [name, score] of data.teams ?? []) teamScores.set(name, score);
+      revealed = !!data.revealed;
+    },
+
+    view(socket) {
+      const { clientId, isAdmin } = socket.data;
+      const myTeam = ctx.profileOf(clientId).team;
+      const members = new Map(); // 팀 이름 -> 인원
+      const memberScores = new Map(); // 팀 이름 -> 팀원 개인 점수 합계
+      const players = [];
+      for (const [id, { name, team }] of ctx.profiles) {
+        if (!name) continue;
+        const score = playerScores.get(id) ?? 0;
+        if (team) {
+          members.set(team, (members.get(team) ?? 0) + 1);
+          memberScores.set(team, (memberScores.get(team) ?? 0) + score);
+        }
+        const row = { name, team, score, me: id === clientId };
+        if (isAdmin) Object.assign(row, { id, connected: ctx.isConnected(id) });
+        players.push(row);
+      }
+      // 팀 목록 = 참가자가 입력한 팀 + 점수가 기록된 팀
+      const teams = [...new Set([...members.keys(), ...teamScores.keys()])].map((name) => ({
+        name,
+        members: members.get(name) ?? 0,
+        score: teamScores.get(name) ?? 0,
+        mine: name === myTeam,
+      }));
+      const byScore = (a, b) => b.score - a.score || a.name.localeCompare(b.name, 'ko');
+      const view = {
+        revealed,
+        teams: assignRanks(teams.sort(byScore), (t) => t.score),
+        players: assignRanks(players.sort(byScore), (p) => p.score),
+        final: null,
+      };
+      // 최종 팀 순위: 진행자에게는 항상(미리보기), 참가자에게는 공개 후에만
+      if (revealed || isAdmin) {
+        const final = view.teams.map((t) => {
+          const memberScore = memberScores.get(t.name) ?? 0;
+          return { name: t.name, members: t.members, mine: t.mine, teamScore: t.score, memberScore, score: t.score + memberScore };
+        });
+        view.final = assignRanks(final.sort(byScore), (t) => t.score);
+      }
+      return view;
+    },
+
+    attach(socket) {
+      ctx.onAdmin(socket, 'score:add', (kind, key, delta) => {
+        const scores = target(kind, key);
+        const next = (scores?.get(key) ?? 0) + delta;
+        if (!scores || !isScore(delta) || !isScore(next)) return;
+        scores.set(key, next);
+        ctx.broadcast(game);
+      });
+
+      ctx.onAdmin(socket, 'score:set', (kind, key, value) => {
+        const scores = target(kind, key);
+        if (!scores || !isScore(value)) return;
+        scores.set(key, value);
+        ctx.broadcast(game);
+      });
+
+      ctx.onAdmin(socket, 'score:reveal', (on) => {
+        revealed = !!on;
+        ctx.broadcast(game);
+      });
+
+      ctx.onAdmin(socket, 'score:resetAll', () => {
+        playerScores.clear();
+        teamScores.clear();
+        revealed = false;
+        ctx.broadcast(game);
+      });
+
+      // 참가자의 팀 변경 (오타 수정, 팀 재배정). 해당 참가자 기기에도 반영한다.
+      ctx.onAdmin(socket, 'score:setTeam', (id, team) => {
+        if (!ctx.profiles.has(id)) return;
+        ctx.setProfile(id, { name: ctx.profileOf(id).name, team });
+        ctx.toClient(id).emit('profile:set', ctx.profileOf(id));
+        ctx.broadcastAll();
+      });
+
+      // 목록에서 삭제: 접속이 끊긴 참가자(다른 브라우저로 다시 들어와 중복된 경우 등) 또는 팀원이 없는 팀
+      ctx.onAdmin(socket, 'score:remove', (kind, key) => {
+        if (kind === 'team') {
+          teamScores.delete(key);
+        } else if (kind === 'player' && !ctx.isConnected(key)) {
+          ctx.profiles.delete(key);
+          playerScores.delete(key);
+        } else {
+          return;
+        }
+        ctx.broadcastAll();
+      });
+    },
+  };
+
+  return game;
+}
