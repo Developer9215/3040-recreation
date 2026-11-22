@@ -323,7 +323,8 @@ function Results({ game }) {
           highlight: s.rank === 1,
         }))}
       />
-      {game.turn && (
+      {/* 제시어를 고르던 중에 끝났으면 마지막 그림이 없다 */}
+      {game.turn?.word && (
         <>
           <p className="text-center text-sm text-slate-400">마지막 그림 · 정답 {game.turn.word}</p>
           <SketchCanvas turn={game.turn.no} />

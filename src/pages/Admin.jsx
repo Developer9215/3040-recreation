@@ -10,6 +10,7 @@ import RelayAdmin from './admin/RelayAdmin.jsx';
 import MiniAdmin from './admin/MiniAdmin.jsx';
 import ScoreAdmin from './admin/ScoreAdmin.jsx';
 import DrawAdmin from './admin/DrawAdmin.jsx';
+import QuickScore from './admin/QuickScore.jsx';
 
 const TABS = [
   { id: 'detective', label: '🕵️ 진짜?가짜!', Panel: DetectiveAdmin },
@@ -73,10 +74,12 @@ export default function Admin() {
     );
   }
 
-  const { Panel } = TABS.find((t) => t.id === tab);
+  const { Panel, label } = TABS.find((t) => t.id === tab);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
       <ScreenSender />
+      {/* 어느 탭에서든 바로 점수를 줄 수 있게 위에 고정. 기록에는 지금 탭 이름이 남는다. */}
+      <QuickScore note={label.replace(/^\S+\s/, '')} />
       <nav className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {TABS.map((t) => (
           <button

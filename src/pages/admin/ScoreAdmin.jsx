@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
+import { LogRow } from './QuickScore.jsx';
 
 const DELTAS = [-1, 1, 5, 10];
 
@@ -59,6 +61,8 @@ export default function ScoreAdmin() {
         ))}
       </section>
 
+      <ScoreLog log={score.log ?? []} />
+
       <button
         className="self-center text-sm text-slate-400 underline"
         onClick={() => window.confirm('모든 팀·개인 점수를 0점으로 초기화할까요?') && socket.emit('score:resetAll')}
@@ -105,7 +109,7 @@ function Row({ kind, id, rank, score, label, sub, dim, onEditTeam, onRemove }) {
           <button
             key={d}
             className={`w-10 rounded-lg py-2 text-sm font-bold active:scale-95 ${d < 0 ? 'bg-rose-700' : 'bg-emerald-700'}`}
-            onClick={() => socket.emit('score:add', kind, id, d)}
+            onClick={() => socket.emit('score:add', kind, id, d, '점수판')}
           >
             {d > 0 ? `+${d}` : d}
           </button>
@@ -167,6 +171,28 @@ function FinalPanel({ score }) {
           : '팀에 직접 준 점수만으로 순위를 매깁니다. 개인 점수는 개인 순위에만 쓰입니다. '}
         공개 중에 점수나 합산 여부를 바꾸면 참가자 화면에 바로 반영됩니다.
       </p>
+    </section>
+  );
+}
+
+/** 점수 기록 (최근 순). 잘못 준 점수는 되돌리기, 되돌린 기록은 다시 적용 가능 */
+function ScoreLog({ log }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? log : log.slice(0, 10);
+  return (
+    <section className="card flex flex-col gap-2">
+      <h2 className="font-bold">
+        📜 점수 기록 <span className="text-sm font-normal text-slate-400">(최근 순)</span>
+      </h2>
+      {log.length === 0 && <p className="text-sm text-slate-400">아직 기록이 없습니다.</p>}
+      {shown.map((e) => (
+        <LogRow key={e.id} entry={e} />
+      ))}
+      {log.length > 10 && (
+        <button className="self-center text-sm text-slate-400 underline" onClick={() => setAll(!all)}>
+          {all ? '접기' : `전체 보기 (${log.length}개)`}
+        </button>
+      )}
     </section>
   );
 }

@@ -230,7 +230,7 @@ function EndedPanel({ game }) {
   const rows = game.result ?? [];
   const apply = () => {
     if (!window.confirm('이번 판 점수를 점수판에 더할까요?')) return;
-    for (const r of rows) socket.emit('score:add', r.kind, r.key, r.points);
+    for (const r of rows) socket.emit('score:add', r.kind, r.key, r.points, '그림 맞히기');
     socket.emit('sketch:applied');
   };
   return (

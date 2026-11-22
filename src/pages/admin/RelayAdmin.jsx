@@ -106,7 +106,7 @@ function Done({ relay }) {
   if (!winner) return <p className="rounded-xl bg-slate-900 p-4 text-center text-lg font-bold">성공한 팀 없이 끝났습니다.</p>;
 
   const give = () => {
-    socket.emit('score:add', 'team', winner, points);
+    socket.emit('score:add', 'team', winner, points, '줄줄이 말해요');
     socket.emit('relay:awarded', points);
   };
 
