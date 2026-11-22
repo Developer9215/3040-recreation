@@ -6,12 +6,16 @@ import { serverNow, useStore } from '../lib/socket.js';
 import { useWakeLock } from '../lib/audio.js';
 import { SCREENS, seconds } from '../lib/screens.js';
 import MarbleRace, { Confetti } from '../components/MarbleRace.jsx';
+import SketchCanvas from '../components/SketchCanvas.jsx';
+import { RelayChain } from './Relay.jsx';
 
 const TITLES = {
   '/detective': '🕵️ 명탐정 게임: 진짜? 가짜!',
   '/guess': '🙈 양세찬 게임',
+  '/sketch': '🎨 그림 맞히기',
   '/bingo': '🔢 디지털 빙고',
   '/buzzer': '🔔 버저',
+  '/relay': '🔗 줄줄이 말해요',
   '/mini/tap': '👆 터치 대결',
   '/mini/reaction': '⚡ 반응속도 대결',
   '/mini/timing': '⏱ 감으로 초 맞히기',
@@ -22,8 +26,10 @@ const TITLES = {
 const BOARDS = {
   '/detective': DetectiveBoard,
   '/guess': GuessBoard,
+  '/sketch': SketchBoard,
   '/bingo': BingoBoard,
   '/buzzer': BuzzerBoard,
+  '/relay': RelayBoard,
   '/mini/tap': TapBoard,
   '/mini/reaction': ReactionBoard,
   '/mini/timing': TimingBoard,
@@ -187,6 +193,7 @@ function DetectiveBoard() {
   let banner = `${d.mode === 'music' ? '🎧 음악 모드' : '💬 단어 모드'} · 진행자가 알려 준 자리 번호를 폰에서 선택하세요`;
   if (d.status === 'live') {
     if (d.mode === 'word') banner = '💬 자기 단어를 확인하고, 한 명씩 돌아가며 설명해 주세요';
+    else if (!d.playing) banner = '⏸ 잠시 멈춤 — 가짜는 누구일까요? 다시 들어 보고 싶으면 진행자에게!';
     else if (d.startAt && now < d.startAt) banner = `🎵 ${Math.ceil((d.startAt - now) / 1000)}초 후 재생!`;
     else banner = '🎵 음악에 맞춰 춤을 춰 주세요! 가짜는 누구일까요?';
   }
@@ -288,6 +295,157 @@ function GuessBoard() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- 그림 맞히기
+function SketchBoard() {
+  const s = useStore('sketch');
+  const drawing = s?.status === 'drawing';
+  const now = useNow(drawing, 250);
+  if (!s) return null;
+
+  if (s.status === 'idle') {
+    return (
+      <Big className="gap-6">
+        <p className="text-6xl font-black">폰에서 [그림 맞히기] 화면을 열어 주세요</p>
+        <p className="text-4xl text-emerald-400">참가 신청 {s.joinedCount}명</p>
+        <div className="mt-4 max-w-4xl text-left text-2xl text-slate-300">
+          <p>① 차례가 되면 내 폰에 제시어가 나와요. 폰에 그림으로 그려 주세요.</p>
+          <p className="mt-2">② 그림은 이 화면과 모두의 폰에 실시간으로 그려집니다.</p>
+          <p className="mt-2">③ 정답을 폰에 입력하세요. 가장 먼저 맞힌 사람이 점수를 받아요!</p>
+        </div>
+      </Big>
+    );
+  }
+
+  const team = s.mode === 'team';
+  const rows = s.standings.map((x) => ({
+    rank: x.rank,
+    label: x.name,
+    value: `${x.points}점`,
+    highlight: s.status === 'ended' && x.rank === 1,
+  }));
+
+  if (s.status === 'ended') {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-6">
+        <p className="text-center text-6xl font-black text-amber-300">🏁 그림 맞히기 결과</p>
+        <BigRank rows={rows} limit={8} />
+      </div>
+    );
+  }
+
+  const { turn } = s;
+  const left = turn.endAt ? Math.max(0, turn.endAt - now) : 0;
+  return (
+    <div className="flex min-h-0 flex-1 gap-6">
+      <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
+        <div className="aspect-[4/3] max-h-full w-full max-w-full" style={{ maxWidth: 'calc((100dvh - 9rem) * 4 / 3)' }}>
+          {s.status === 'choosing' ? (
+            <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-slate-800 text-center">
+              <p className="text-8xl">🤔</p>
+              <p className="mt-6 text-5xl font-black">{turn.drawer}님이 제시어를 고르는 중…</p>
+              {team && <p className="mt-4 text-3xl text-slate-300">{turn.drawerTeam} 팀원만 맞힐 수 있어요</p>}
+            </div>
+          ) : (
+            <SketchCanvas turn={turn.no} className="h-full rounded-2xl" />
+          )}
+        </div>
+        {s.status === 'reveal' && (
+          <div className="absolute inset-x-0 bottom-6 mx-auto w-fit animate-[pop-in_0.5s_ease-out] rounded-3xl bg-slate-900/90 px-10 py-5 text-center shadow-2xl ring-4 ring-amber-400">
+            <p className="text-3xl text-slate-300">정답</p>
+            <p className="text-7xl font-black text-amber-300">{turn.word}</p>
+            <p className="mt-2 text-3xl font-bold">
+              {turn.solver ? `🎉 ${turn.solver}${turn.solverTeam ? ` (${turn.solverTeam})` : ''} 정답!` : turn.endedBy === 'timeout' ? '⏰ 시간 종료' : '⏭ 넘어감'}
+            </p>
+          </div>
+        )}
+      </div>
+      <div className="flex w-[30%] shrink-0 flex-col gap-4">
+        <p className="text-center text-2xl text-slate-400">
+          {turn.no} / {s.totalTurns}번째
+        </p>
+        <p className="truncate text-center text-4xl font-black">
+          ✏️ {turn.drawer}
+          {turn.drawerTeam && <span className="text-2xl text-slate-400"> · {turn.drawerTeam}</span>}
+        </p>
+        {drawing && (
+          <>
+            <p className={`text-center font-mono text-7xl font-black ${left < 10000 ? 'text-rose-400' : ''}`}>{Math.ceil(left / 1000)}</p>
+            <p className={`text-center font-mono text-5xl font-black text-amber-300 ${turn.hint ? 'tracking-[0.3em]' : ''}`}>{turn.hint ?? `${turn.length}글자`}</p>
+          </>
+        )}
+        <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+          {[...s.feed].reverse().slice(0, 6).map((f, i) => (
+            <li key={i} className={`truncate rounded-xl px-4 py-2 text-2xl ${f.correct ? 'bg-emerald-700 font-black' : 'bg-slate-800 text-slate-300'}`}>
+              {f.correct ? `🎉 ${f.name} 정답!` : `${f.name}: ${f.text}`}
+            </li>
+          ))}
+        </ul>
+        <BigRank rows={rows} limit={4} />
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- 줄줄이 말해요
+function RelayBoard() {
+  const r = useStore('relay');
+  if (!r) return null;
+  const { status, question, current, lastFail, winner } = r;
+
+  if (status === 'idle' || !question) {
+    return (
+      <Big className="gap-6">
+        <p className="text-6xl font-black">폰에서 [줄줄이 말해요] 화면을 열어 주세요</p>
+        <p className="text-3xl text-slate-300">버저를 가장 먼저 누른 팀이 도전! 팀원이 4명이면 1-2-3-4-3-2-1 순서로 이어 말하면 성공</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          {r.teams.map((t) => (
+            <span key={t.name} className="rounded-2xl bg-slate-800 px-6 py-3 text-3xl font-bold">
+              {t.name} <span className="text-slate-400">{t.size}명</span>
+            </span>
+          ))}
+        </div>
+      </Big>
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 text-center">
+      <div>
+        <p className="text-3xl text-slate-400">{question.corner}</p>
+        <p className="mt-2 text-7xl font-black break-keep">{question.text}</p>
+      </div>
+      {status === 'open' && (
+        <>
+          <p className="animate-pulse text-6xl font-black text-rose-400">🔔 버저를 누르세요!</p>
+          {lastFail && <p className="text-4xl font-bold text-rose-300">땡! {lastFail} — 먼저 누르는 팀이 다시 도전!</p>}
+        </>
+      )}
+      {status === 'relay' && (
+        <>
+          <p className="text-6xl font-black text-amber-300">
+            🔗 {current.team} <span className="text-4xl text-slate-300">도전 중</span>
+          </p>
+          <RelayChain order={current.order} step={current.step} size="lg" />
+          <p className="text-4xl font-bold">지금 {current.order[current.step]}번 차례</p>
+        </>
+      )}
+      {status === 'done' && (
+        <div className="animate-[pop-in_0.5s_ease-out]">
+          {winner ? (
+            <>
+              <p className="text-8xl font-black text-amber-300">🏆 {winner} 성공!</p>
+              {r.awarded !== null && <p className="mt-4 text-5xl font-black">+{r.awarded}점</p>}
+            </>
+          ) : (
+            <p className="text-6xl font-black text-slate-300">이번 문제는 성공한 팀이 없어요</p>
+          )}
+        </div>
+      )}
+      {status === 'done' && winner && <Confetti />}
     </div>
   );
 }
@@ -520,8 +678,11 @@ function Bars({ rows }) {
   );
 }
 
+const modeText = (mode, count) => (mode === 'last' ? `늦게 도착한 ${count}명 당첨` : `먼저 도착한 ${count}명 당첨`);
+
 function DrawBoard() {
   const d = useStore('draw');
+  const [hiddenRound, setHiddenRound] = useState(null); // 당첨 카드를 닫은 라운드
   if (!d) return null;
   if (d.status === 'idle') {
     const next = d.prizes.find((p) => !p.done);
@@ -534,20 +695,30 @@ function DrawBoard() {
             다음 경품: {next.name} ({next.count}명)
           </p>
         )}
-        <p className="text-2xl text-slate-400">이름을 등록한 모든 참가자의 구슬이 떨어지고, 먼저 도착하면 당첨!</p>
+        <p className="text-2xl text-slate-400">
+          이름을 등록한 모든 참가자의 구슬이 떨어집니다 · {d.nextMode === 'last' ? '늦게 도착하면 당첨!' : '먼저 도착하면 당첨!'}
+        </p>
       </Big>
     );
   }
+  const showCard = d.winners && hiddenRound !== d.round;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-3">
       <p className="text-center text-4xl font-black text-amber-300">
-        {d.prize} <span className="text-2xl text-slate-400">· {d.entrants.length}명 중 {d.count}명 당첨</span>
+        {d.prize}{' '}
+        <span className="text-2xl text-slate-400">
+          · {d.entrants.length}명 중 {modeText(d.mode, d.count)}
+        </span>
       </p>
-      <MarbleRace draw={d} wide />
-      {d.winners && (
+      <MarbleRace draw={d} wide interactive remoteFocus={d.camera} />
+      {showCard && (
         <>
           <Confetti />
-          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+          <button
+            type="button"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/50"
+            onClick={() => setHiddenRound(d.round)}
+          >
             <div className="rounded-3xl bg-amber-400 px-16 py-10 text-center text-slate-900" style={{ animation: 'pop-in 0.7s ease-out' }}>
               <p className="text-4xl font-bold">🎉 {d.prize} 당첨 🎉</p>
               {d.winners.map((w) => (
@@ -557,7 +728,8 @@ function DrawBoard() {
                 </p>
               ))}
             </div>
-          </div>
+            <span className="text-xl text-slate-200">화면을 탭하면 닫고 구슬을 계속 볼 수 있어요</span>
+          </button>
         </>
       )}
     </div>

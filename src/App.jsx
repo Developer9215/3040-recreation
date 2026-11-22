@@ -5,8 +5,10 @@ import InAppBanner from './components/InAppBanner.jsx';
 import Home from './pages/Home.jsx';
 import Detective from './pages/Detective.jsx';
 import Guess from './pages/Guess.jsx';
+import Sketch from './pages/Sketch.jsx';
 import Bingo from './pages/Bingo.jsx';
 import Buzzer from './pages/Buzzer.jsx';
+import Relay from './pages/Relay.jsx';
 import Mini from './pages/Mini.jsx';
 import MiniTap from './pages/MiniTap.jsx';
 import MiniReaction from './pages/MiniReaction.jsx';
@@ -57,8 +59,10 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/detective" element={<Detective />} />
         <Route path="/guess" element={<Guess />} />
+        <Route path="/sketch" element={<Sketch />} />
         <Route path="/bingo" element={<Bingo />} />
         <Route path="/buzzer" element={<Buzzer />} />
+        <Route path="/relay" element={<Relay />} />
         <Route path="/mini" element={<Mini />} />
         <Route path="/mini/tap" element={<MiniTap />} />
         <Route path="/mini/reaction" element={<MiniReaction />} />

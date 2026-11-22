@@ -3,8 +3,10 @@ import { socket, useStore } from '../lib/socket.js';
 import { SCREENS } from '../lib/screens.js';
 import DetectiveAdmin from './admin/DetectiveAdmin.jsx';
 import GuessAdmin from './admin/GuessAdmin.jsx';
+import SketchAdmin from './admin/SketchAdmin.jsx';
 import BingoAdmin from './admin/BingoAdmin.jsx';
 import BuzzerAdmin from './admin/BuzzerAdmin.jsx';
+import RelayAdmin from './admin/RelayAdmin.jsx';
 import MiniAdmin from './admin/MiniAdmin.jsx';
 import ScoreAdmin from './admin/ScoreAdmin.jsx';
 import DrawAdmin from './admin/DrawAdmin.jsx';
@@ -12,8 +14,10 @@ import DrawAdmin from './admin/DrawAdmin.jsx';
 const TABS = [
   { id: 'detective', label: '🕵️ 진짜?가짜!', Panel: DetectiveAdmin },
   { id: 'guess', label: '🙈 양세찬', Panel: GuessAdmin },
+  { id: 'sketch', label: '🎨 그림', Panel: SketchAdmin },
   { id: 'bingo', label: '🔢 빙고', Panel: BingoAdmin },
   { id: 'buzzer', label: '🔔 버저', Panel: BuzzerAdmin },
+  { id: 'relay', label: '🔗 줄줄이', Panel: RelayAdmin },
   { id: 'mini', label: '🎮 미니게임', Panel: MiniAdmin },
   { id: 'draw', label: '🎁 추첨', Panel: DrawAdmin },
   { id: 'score', label: '🏅 점수판', Panel: ScoreAdmin },
@@ -73,7 +77,7 @@ export default function Admin() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
       <ScreenSender />
-      <nav className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+      <nav className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {TABS.map((t) => (
           <button
             key={t.id}

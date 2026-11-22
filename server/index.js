@@ -8,9 +8,11 @@ import { Server } from 'socket.io';
 import { createSaver, loadData } from './util.js';
 import { createDetective } from './games/detective.js';
 import { createGuess } from './games/guess.js';
+import { createSketch } from './games/sketch.js';
 import { createDraw } from './games/draw.js';
 import { createBingo } from './games/bingo.js';
 import { createBuzzer } from './games/buzzer.js';
+import { createRelay } from './games/relay.js';
 import { createTap } from './games/tap.js';
 import { createReaction } from './games/reaction.js';
 import { createTiming } from './games/timing.js';
@@ -27,6 +29,8 @@ const MAX_PIN_FAILS = 5; // 연결 1회당 허용하는 PIN 오류 횟수
 const DATA_FILE = process.env.DATA_FILE || path.join(root, 'data', 'state.json');
 // 음원 폴더. 빌드 없이 파일을 넣고 바로 쓸 수 있도록 public/sounds를 직접 제공한다.
 const SOUNDS_DIR = path.join(root, 'public', 'sounds');
+// 미리 적어 두는 진행 자료(그림 제시어, 문제 등). 정답이 노출되지 않도록 public 밖에 두고 서버만 읽는다.
+const CONTENT_DIR = path.join(root, 'content');
 
 const app = express();
 const httpServer = createServer(app);
@@ -69,8 +73,10 @@ const ctx = {
 const games = [
   createDetective(ctx, { tracksDir: path.join(SOUNDS_DIR, 'tracks') }),
   createGuess(ctx),
+  createSketch(ctx, { wordsFile: path.join(CONTENT_DIR, 'sketch-words.txt') }),
   createBingo(ctx),
   createBuzzer(ctx),
+  createRelay(ctx, { quizFile: path.join(CONTENT_DIR, 'quiz.txt') }),
   createTap(ctx),
   createReaction(ctx),
   createTiming(ctx),
