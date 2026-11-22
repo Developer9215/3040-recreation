@@ -29,3 +29,28 @@ body {
     @apply w-full rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 text-lg outline-none focus:border-indigo-400;
   }
 }
+
+/* 경품 추첨 당첨 발표: 꽃가루 */
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-10vh) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110vh) rotate(720deg);
+    opacity: 0.8;
+  }
+}
+@keyframes pop-in {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}

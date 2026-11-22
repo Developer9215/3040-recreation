@@ -7,6 +7,7 @@ const GAMES = [
   { to: '/bingo', emoji: '🔢', title: '디지털 빙고', desc: '목표 줄 수를 먼저 채우고 외치기' },
   { to: '/buzzer', emoji: '🔔', title: '버저', desc: '가장 먼저 누른 사람이 정답 기회' },
   { to: '/mini', emoji: '🎮', title: '미니게임', desc: '터치 대결, 반응속도, 초 맞히기, 투표/OX' },
+  { to: '/draw', emoji: '🎁', title: '경품 추첨', desc: '내 이름 구슬이 먼저 도착하면 당첨!' },
   { to: '/scores', emoji: '🏅', title: '점수판', desc: '팀·개인 누적 점수' },
 ];
 

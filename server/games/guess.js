@@ -110,7 +110,8 @@ export function createGuess(ctx) {
       const me = players.find((p) => p.id === clientId) ?? null;
       const ended = status === 'ended';
       const ranks = soloRanks();
-      const showWords = status === 'playing' || ended;
+      // 공용 보드는 본인도 볼 수 있으므로 진행 중에는 제시어를 띄우지 않는다.
+      const showWords = ended || (status === 'playing' && !socket.data.isBoard);
 
       const view = {
         ...state,

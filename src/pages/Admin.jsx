@@ -7,6 +7,7 @@ import BingoAdmin from './admin/BingoAdmin.jsx';
 import BuzzerAdmin from './admin/BuzzerAdmin.jsx';
 import MiniAdmin from './admin/MiniAdmin.jsx';
 import ScoreAdmin from './admin/ScoreAdmin.jsx';
+import DrawAdmin from './admin/DrawAdmin.jsx';
 
 const TABS = [
   { id: 'detective', label: '🕵️ 진짜?가짜!', Panel: DetectiveAdmin },
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'bingo', label: '🔢 빙고', Panel: BingoAdmin },
   { id: 'buzzer', label: '🔔 버저', Panel: BuzzerAdmin },
   { id: 'mini', label: '🎮 미니게임', Panel: MiniAdmin },
+  { id: 'draw', label: '🎁 추첨', Panel: DrawAdmin },
   { id: 'score', label: '🏅 점수판', Panel: ScoreAdmin },
 ];
 const PIN_KEY = 'adminPin';
@@ -71,7 +73,7 @@ export default function Admin() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
       <ScreenSender />
-      <nav className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <nav className="grid grid-cols-4 gap-2 sm:grid-cols-7">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -91,6 +93,7 @@ export default function Admin() {
 function ScreenSender() {
   const nav = useStore('nav');
   const current = nav?.screen ?? null;
+  const board = nav?.board ?? null;
 
   return (
     <section className="card flex flex-col gap-2">
@@ -119,6 +122,34 @@ function ScreenSender() {
       </div>
       <p className="text-xs text-slate-400">
         누르면 모든 참가자 폰이 그 화면으로 이동합니다. 같은 버튼을 다시 누르면 다른 화면으로 나간 사람을 다시 불러옵니다.
+      </p>
+
+      <div className="mt-2 flex items-center justify-between border-t border-slate-700 pt-3">
+        <h2 className="font-bold">📺 공용 보드 화면</h2>
+        <a className="text-xs text-slate-400 underline" href="/board" target="_blank" rel="noreferrer">
+          보드 열기 (/board)
+        </a>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => socket.emit('nav:board', null)}
+          className={`rounded-lg px-3 py-2 text-sm font-bold active:scale-95 ${board === null ? 'bg-sky-400 text-slate-900' : 'bg-slate-700'}`}
+        >
+          🔗 참가자 화면 따라가기
+        </button>
+        {SCREENS.map((s) => (
+          <button
+            key={s.path}
+            onClick={() => socket.emit('nav:board', s.path)}
+            className={`rounded-lg px-3 py-2 text-sm font-bold active:scale-95 ${board === s.path ? 'bg-sky-400 text-slate-900' : 'bg-slate-700'}`}
+          >
+            {s.path === '/' ? 'QR 대기 화면' : s.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-slate-400">
+        태블릿에서 <span className="font-mono">/board</span> 주소를 열어 두세요. 기본은 참가자 화면을 따라가며, 참가자 화면 지정이 없으면 접속 QR을 보여 줍니다.
+        {board !== null && ' 지금은 보드만 따로 지정된 상태입니다.'}
       </p>
     </section>
   );

@@ -13,7 +13,9 @@ import MiniReaction from './pages/MiniReaction.jsx';
 import MiniTiming from './pages/MiniTiming.jsx';
 import MiniPoll from './pages/MiniPoll.jsx';
 import Scores from './pages/Scores.jsx';
+import Draw from './pages/Draw.jsx';
 import Admin from './pages/Admin.jsx';
+import Board from './pages/Board.jsx';
 
 // 진행자 화면 주소. 참가자 화면 어디에도 링크하지 않으며, .env의 VITE_ADMIN_PATH로 바꿀 수 있다.
 const ADMIN_PATH = import.meta.env.VITE_ADMIN_PATH || '/mc-3040';
@@ -28,13 +30,17 @@ function useScreenSync() {
   useEffect(() => {
     if (!nav || nav.seq === handledSeq.current) return;
     handledSeq.current = nav.seq;
-    if (nav.screen && pathname !== ADMIN_PATH && pathname !== nav.screen) navigate(nav.screen);
+    if (nav.screen && pathname !== ADMIN_PATH && pathname !== '/board' && pathname !== nav.screen) navigate(nav.screen);
   }, [nav, pathname, navigate]);
 }
 
 export default function App() {
   const connected = useStore('connected');
+  const { pathname } = useLocation();
   useScreenSync();
+
+  // 공용 보드(태블릿)는 머리글 없이 화면 전체를 쓴다.
+  if (pathname === '/board') return <Board />;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -58,6 +64,7 @@ export default function App() {
         <Route path="/mini/reaction" element={<MiniReaction />} />
         <Route path="/mini/timing" element={<MiniTiming />} />
         <Route path="/mini/poll" element={<MiniPoll />} />
+        <Route path="/draw" element={<Draw />} />
         <Route path="/scores" element={<Scores />} />
         <Route path={ADMIN_PATH} element={<Admin />} />
         <Route path="*" element={<Home />} />

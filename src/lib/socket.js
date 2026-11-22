@@ -18,14 +18,17 @@ const save = (key, value) => {
 
 // 브라우저별 고정 ID. 새로고침/재접속 후에도 서버가 같은 참가자로 인식한다.
 // (crypto.randomUUID는 HTTPS에서만 동작하므로 사용하지 않는다)
-let clientId = load('clientId');
+// 공용 보드(/board)는 참가자와 다른 ID로 접속해 참가자 목록에 섞이지 않게 한다.
+export const isBoard = typeof location !== 'undefined' && location.pathname === '/board';
+const idKey = isBoard ? 'boardClientId' : 'clientId';
+let clientId = load(idKey);
 if (!clientId) {
   clientId = Date.now().toString(36) + Math.random().toString(36).slice(2);
-  save('clientId', clientId);
+  save(idKey, clientId);
 }
 
 // 전역 상태: 접속 여부, 이름, 게임별 서버 상태(가장 최근 값)
-const GAMES = ['detective', 'guess', 'bingo', 'buzzer', 'tap', 'reaction', 'timing', 'poll', 'score', 'nav'];
+const GAMES = ['detective', 'guess', 'bingo', 'buzzer', 'tap', 'reaction', 'timing', 'poll', 'draw', 'score', 'nav'];
 const store = {
   connected: false,
   name: load('name') ?? '',
@@ -43,7 +46,9 @@ const subscribe = (l) => {
 };
 export const useStore = (key) => useSyncExternalStore(subscribe, () => store[key]);
 
-export const socket = io({ auth: (cb) => cb({ clientId, name: store.name, team: store.team }) });
+export const socket = io({
+  auth: (cb) => cb(isBoard ? { clientId, board: true } : { clientId, name: store.name, team: store.team }),
+});
 
 for (const game of GAMES) {
   socket.on(`${game}:state`, (state) => set({ [game]: state }));

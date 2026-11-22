@@ -8,6 +8,7 @@ import { Server } from 'socket.io';
 import { createSaver, loadData } from './util.js';
 import { createDetective } from './games/detective.js';
 import { createGuess } from './games/guess.js';
+import { createDraw } from './games/draw.js';
 import { createBingo } from './games/bingo.js';
 import { createBuzzer } from './games/buzzer.js';
 import { createTap } from './games/tap.js';
@@ -74,6 +75,7 @@ const games = [
   createReaction(ctx),
   createTiming(ctx),
   createPoll(ctx),
+  createDraw(ctx),
   createScore(ctx),
   createNav(ctx),
 ];
@@ -89,18 +91,20 @@ const save = createSaver(DATA_FILE, () => ({
 }));
 
 io.on('connection', (socket) => {
-  const { clientId, name, team } = socket.handshake.auth ?? {};
+  const { clientId, name, team, board } = socket.handshake.auth ?? {};
   if (typeof clientId !== 'string' || !clientId || clientId.length > 64) {
     socket.disconnect(true);
     return;
   }
   socket.data.clientId = clientId;
   socket.data.isAdmin = false;
+  // 앞에 세워 두는 공용 보드(태블릿). 참가자로 등록하지 않고 모두가 봐도 되는 정보만 받는다.
+  socket.data.isBoard = board === true;
   socket.join(`client:${clientId}`);
 
   // 서버에 이미 정보가 있으면 서버 값이 우선 (진행자가 팀을 고쳐 준 경우 등)
   if (profiles.get(clientId)?.name) socket.emit('profile:set', profiles.get(clientId));
-  else if (clean(name)) ctx.setProfile(clientId, { name, team });
+  else if (clean(name) && !socket.data.isBoard) ctx.setProfile(clientId, { name, team });
 
   // 클라이언트 시계 보정용 (동시 재생 시각 계산)
   socket.on('time:ping', (ack) => ack?.(Date.now()));

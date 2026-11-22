@@ -12,11 +12,14 @@ const SCREENS = [
   '/mini/reaction',
   '/mini/timing',
   '/mini/poll',
+  '/draw',
   '/scores',
 ];
 
 export function createNav(ctx) {
-  const state = { screen: null, seq: 0 }; // screen이 null이면 참가자가 자유롭게 이동
+  // screen이 null이면 참가자가 자유롭게 이동.
+  // board: 공용 보드에 띄울 화면. null이면 참가자 화면을 따라간다(참가자도 지정이 없으면 QR 대기 화면).
+  const state = { screen: null, seq: 0, board: null };
 
   const game = {
     name: 'nav',
@@ -26,6 +29,12 @@ export function createNav(ctx) {
         if (screen !== null && !SCREENS.includes(screen)) return;
         state.screen = screen;
         state.seq += 1; // 같은 화면을 다시 보내도 참가자를 다시 불러 모을 수 있게 한다.
+        ctx.broadcast(game);
+      });
+
+      ctx.onAdmin(socket, 'nav:board', (screen) => {
+        if (screen !== null && !SCREENS.includes(screen)) return;
+        state.board = screen;
         ctx.broadcast(game);
       });
     },
