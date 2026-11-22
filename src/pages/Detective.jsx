@@ -79,7 +79,7 @@ function SeatPicker({ seats, onPick }) {
 /** 음악 모드: 오디오 연결 → 배정된 곡 미리 받기 → 서버가 정한 시각에 동시 재생 */
 function MusicSeat({ game, onError }) {
   const connected = useStore('connected');
-  const { status, startAt, myTrack, mySeat } = game;
+  const { status, startAt, offset, playing, myTrack, mySeat } = game;
   const live = status === 'live';
   const [unlocked, setUnlocked] = useState(false);
   const [loadedTrack, setLoadedTrack] = useState(null); // 다 받아 둔 음원 주소
@@ -121,14 +121,18 @@ function MusicSeat({ game, onError }) {
     if (loadedTrack) socket.emit('detective:loaded', loadedTrack);
   }, [connected, unlocked, mySeat, loadedTrack]);
 
-  // 서버가 정한 시각(startAt)에 맞춰 재생. 늦게 받았으면 경과한 위치부터 이어서 재생한다.
+  // 서버가 정한 시각(startAt)에 곡의 offset 위치부터 재생. 늦게 받았으면 경과한 만큼 더 나아가 재생한다.
+  // 진행자가 일시정지하면(playing=false) 멈춘다.
   const loaded = !!myTrack && loadedTrack === myTrack;
   useEffect(() => {
-    if (!live || !loaded || !startAt) return;
     const el = audio.current;
+    if (!live || !loaded || !playing || !startAt) {
+      el.pause();
+      return;
+    }
     const timer = setTimeout(
       () => {
-        const elapsed = Math.max(0, serverNow() - startAt) / 1000;
+        const elapsed = (offset ?? 0) + Math.max(0, serverNow() - startAt) / 1000;
         if (el.duration && elapsed >= el.duration) return;
         el.currentTime = elapsed;
         el.play().catch(() => {
@@ -142,7 +146,7 @@ function MusicSeat({ game, onError }) {
       clearTimeout(timer);
       el.pause();
     };
-  }, [live, loaded, startAt, onError]);
+  }, [live, loaded, playing, startAt, offset, onError]);
 
   const unlock = async () => {
     onError('');
@@ -164,10 +168,13 @@ function MusicSeat({ game, onError }) {
       </>
     );
   }
-  if (live && loaded) {
+  if (live && loaded && playing) {
     return (
       <Panel color="bg-indigo-600" icon="🎵" title="재생 중" sub="들리는 음악에 맞춰 춤을 춰 주세요!" subColor="text-indigo-100" />
     );
+  }
+  if (live && loaded) {
+    return <Panel color="bg-slate-700" icon="⏸" title="잠시 멈춤" sub="진행자가 다시 틀어 줄 때까지 기다려 주세요." subColor="text-slate-300" />;
   }
   if (status === 'revealed') {
     return <Panel color="bg-slate-700" icon="🔍" title="정답 공개" sub="다음 라운드를 기다려 주세요." subColor="text-slate-300" />;

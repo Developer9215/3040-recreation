@@ -6,6 +6,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
 const LEAD_MS = 2000; // 재생 명령 후 실제 시작까지의 여유 (모든 기기에 명령이 도착할 시간)
+const RESUME_LEAD_MS = 1200; // 일시정지 후 다시 재생할 때의 여유
 const MIN_SEATS = 3;
 const MAX_SEATS = 16;
 const MAX_WORD = 20;
@@ -37,10 +38,11 @@ export function createDetective(ctx, { tracksDir }) {
     realWord: '',
     fakeWord: '',
   };
-  // status: idle(준비) | live(재생·단어 공개 중) | revealed(정답 공개)
+  // status: idle(준비) | live(진행 중) | revealed(정답 공개)
   // live 중에는 설정을 바꿀 수 없고, 시작 시점의 설정이 round에 고정된다.
+  // 음악 모드의 live에는 재생/일시정지 상태가 있다: 처음 한 번 들려준 뒤 멈췄다가, 맞히는 쪽 요청에 따라 다시 들려줄 수 있다.
   let status = 'idle';
-  let round = null; // { mode, fakeSeats, real, fake, startAt }
+  let round = null; // { mode, fakeSeats, real, fake, playing, startAt, offset(초: startAt 시점의 곡 위치) }
   const seats = new Map(); // 자리 번호 -> { clientId, ready(오디오 연결), loaded(미리 받은 음원 주소) }
 
   const seatNumbers = () => Array.from({ length: settings.seatCount }, (_, i) => i + 1);
@@ -67,7 +69,9 @@ export function createDetective(ctx, { tracksDir }) {
         mode: round?.mode ?? settings.mode,
         seatCount: settings.seatCount,
         fakeCount: settings.fakeCount,
-        startAt: live && round.mode === 'music' ? round.startAt : null,
+        startAt: live && round.mode === 'music' && round.playing ? round.startAt : null,
+        offset: live && round.mode === 'music' ? round.offset : 0,
+        playing: live && round.mode === 'music' && round.playing,
         seats: seatNumbers().map((seat) => {
           const s = seats.get(seat);
           return {
@@ -210,14 +214,35 @@ export function createDetective(ctx, { tracksDir }) {
         if (!real || !fake) return ack?.({ ok: false, error: mode === 'music' ? '진짜 곡과 가짜 곡을 골라 주세요.' : '진짜 단어와 가짜 단어를 입력해 주세요.' });
         if (real === fake) return ack?.({ ok: false, error: '진짜와 가짜가 같습니다.' });
         // 음악 모드에서 다시 누르면 처음부터 다시 재생한다.
-        round = { mode, fakeSeats: [...fakeSeats], real, fake, startAt: Date.now() + LEAD_MS };
+        round = { mode, fakeSeats: [...fakeSeats], real, fake, playing: mode === 'music', startAt: Date.now() + LEAD_MS, offset: 0 };
         status = 'live';
         ack?.({ ok: true });
         ctx.broadcast(game);
       });
 
+      // 일시정지: 모든 기기가 같은 위치에서 멈춘다
+      ctx.onAdmin(socket, 'detective:pause', () => {
+        if (status !== 'live' || round.mode !== 'music' || !round.playing) return;
+        round.offset += Math.max(0, Date.now() - round.startAt) / 1000; // 재생 시작 전(대기 중)에 멈추면 위치 그대로
+        round.playing = false;
+        ctx.broadcast(game);
+      });
+
+      // 다시 재생: fromStart면 처음부터, 아니면 멈춘 위치부터 모든 기기가 동시에
+      ctx.onAdmin(socket, 'detective:play', (fromStart) => {
+        if (status !== 'live' || round.mode !== 'music') return;
+        if (round.playing) round.offset += Math.max(0, Date.now() - round.startAt) / 1000; // 재생 시작 전(대기 중)에 멈추면 위치 그대로
+        if (fromStart === true) round.offset = 0;
+        round.playing = true;
+        round.startAt = Date.now() + RESUME_LEAD_MS;
+        ctx.broadcast(game);
+      });
+
+      // 정답 공개: 재생 중이든 멈춘 상태든 가능 (공개하면 음악은 멈춘다)
       ctx.onAdmin(socket, 'detective:reveal', () => {
         if (status !== 'live') return;
+        if (round.playing) round.offset += Math.max(0, Date.now() - round.startAt) / 1000; // 재생 시작 전(대기 중)에 멈추면 위치 그대로
+        round.playing = false;
         status = 'revealed';
         ctx.broadcast(game);
       });

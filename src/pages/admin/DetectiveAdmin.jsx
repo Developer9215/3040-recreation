@@ -112,7 +112,7 @@ export default function DetectiveAdmin() {
       {error && <p className="rounded-xl bg-rose-900/60 p-3 text-sm text-rose-100">{error}</p>}
       <section className="grid grid-cols-3 gap-3">
         <button className="btn bg-emerald-600 py-6" disabled={game.status === 'revealed'} onClick={start}>
-          {game.mode === 'music' ? '▶ 전체 동시 재생' : '▶ 단어 보내기'}
+          {live && roundMode === 'music' ? '▶ 새로 시작' : game.mode === 'music' ? '▶ 전체 동시 재생' : '▶ 단어 보내기'}
         </button>
         <button className="btn bg-amber-500 py-6 text-slate-900" disabled={!live} onClick={() => socket.emit('detective:reveal')}>
           🔍 정답 공개
@@ -121,12 +121,29 @@ export default function DetectiveAdmin() {
           {game.status === 'revealed' ? '↺ 준비로 돌아가기' : '■ 정지'}
         </button>
       </section>
+      {live && roundMode === 'music' && <PlayControls playing={game.playing} />}
       <p className="text-center text-sm text-slate-400">
-        {live ? STATUS.live[roundMode] : STATUS[game.status]}
-        {live && roundMode === 'music' && ' (재생 버튼을 다시 누르면 처음부터 다시 시작합니다)'}
+        {live ? (roundMode === 'music' && !game.playing ? '⏸ 일시정지 — 정답 공개도 할 수 있습니다' : STATUS.live[roundMode]) : STATUS[game.status]}
         {game.status === 'revealed' && ' — 모든 참가자 화면에 가짜가 공개되었습니다'}
       </p>
     </>
+  );
+}
+
+/** 음악 모드 진행 중: 일시정지 / 이어서 재생 / 처음부터 */
+function PlayControls({ playing }) {
+  return (
+    <section className="grid grid-cols-3 gap-3">
+      <button className="btn bg-slate-600 py-4" disabled={!playing} onClick={() => socket.emit('detective:pause')}>
+        ⏸ 일시정지
+      </button>
+      <button className="btn bg-indigo-600 py-4" disabled={playing} onClick={() => socket.emit('detective:play', false)}>
+        ▶ 이어서 재생
+      </button>
+      <button className="btn bg-indigo-800 py-4" onClick={() => socket.emit('detective:play', true)}>
+        ⏮ 처음부터
+      </button>
+    </section>
   );
 }
 

@@ -23,11 +23,65 @@ export default function DrawAdmin() {
     <>
       {error && <p className="rounded-xl bg-rose-900/60 p-3 text-sm text-rose-100">{error}</p>}
       {draw.status !== 'idle' && <Current draw={draw} />}
+      <ModePicker mode={draw.nextMode} disabled={rolling} />
       <PrizeList draw={draw} eligible={eligible} onStart={start} />
       <QuickDraw disabled={rolling} eligible={eligible} onStart={start} />
       <Pool draw={draw} eligible={eligible} />
       <History history={draw.history} />
     </>
+  );
+}
+
+/** 공용 보드 카메라를 진행자가 고른다 */
+function BoardCamera({ draw }) {
+  const focus = draw.camera?.focus ?? null;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-bold">📺 공용 보드 카메라 — 위 화면에서 구슬을 탭·좌우로 넘기거나 이름을 누르세요</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className={`rounded-lg px-3 py-1 text-sm font-bold ${focus === null ? 'bg-sky-400 text-slate-900' : 'bg-slate-700'}`}
+          onClick={() => socket.emit('draw:camera', null)}
+        >
+          자동
+        </button>
+        {draw.entrants.map((e, i) => (
+          <button
+            key={i}
+            className={`rounded-lg px-3 py-1 text-sm ${focus === i ? 'bg-sky-400 font-bold text-slate-900' : 'bg-slate-700'}`}
+            onClick={() => socket.emit('draw:camera', i)}
+          >
+            {e.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const MODES = [
+  { id: 'first', label: '🏁 먼저 도착 당첨', desc: '먼저 결승선에 들어온 순서대로 당첨됩니다.' },
+  { id: 'last', label: '🐢 늦게 도착 당첨', desc: '가장 늦게 들어온 사람이 당첨! 꼴찌 경쟁이 펼쳐집니다(가장 마지막이 1순위).' },
+];
+
+function ModePicker({ mode, disabled }) {
+  return (
+    <section className="card flex flex-col gap-2">
+      <h2 className="font-bold">당첨 방식</h2>
+      <div className="grid grid-cols-2 gap-2">
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            className={`btn ${mode === m.id ? 'bg-amber-400 text-slate-900' : 'bg-slate-700'}`}
+            disabled={disabled}
+            onClick={() => socket.emit('draw:mode', m.id)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-slate-400">{MODES.find((m) => m.id === mode)?.desc} 다음 추첨부터 적용됩니다.</p>
+    </section>
   );
 }
 
@@ -38,7 +92,7 @@ function Current({ draw }) {
     <section className="card flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-bold">
-          {rolling ? '🟢 추첨 중' : '🎉 발표됨'} · {draw.prize} ({draw.entrants.length}명 중 {draw.count}명)
+          {rolling ? '🟢 추첨 중' : '🎉 발표됨'} · {draw.prize} ({draw.entrants.length}명 중 {draw.mode === 'last' ? '늦게' : '먼저'} 도착 {draw.count}명)
         </h2>
         {rolling ? (
           <button className="text-xs text-slate-400 underline" onClick={() => socket.emit('draw:skip')}>
@@ -55,9 +109,10 @@ function Current({ draw }) {
           당첨: {draw.winners.map((w) => w.name).join(', ')}
         </p>
       )}
-      <MarbleRace draw={draw} />
+      <MarbleRace draw={draw} interactive remoteFocus={draw.camera} onFocusChange={(i) => socket.emit('draw:camera', i)} />
+      <BoardCamera draw={draw} />
       <p className="text-xs text-slate-400">
-        참가자 폰과 공용 보드에서 같은 장면이 재생됩니다. 결과는 서버가 미리 계산해 두었지만 진행자 화면에도 발표 전까지는 보이지 않습니다.
+        공용 보드에서 같은 장면이 재생되고(구슬을 탭하거나 넘겨 원하는 사람을 따라가며 볼 수 있음), 참가자 폰에는 '추첨 중'만 표시되다가 끝나면 결과가 뜹니다. 결과는 서버가 미리 계산해 두었지만 진행자 화면에도 발표 전까지는 보이지 않습니다.
       </p>
     </section>
   );

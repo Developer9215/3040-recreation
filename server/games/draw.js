@@ -1,8 +1,9 @@
-// 경품 추첨: 참가자 이름이 적힌 구슬을 핀 코스에 떨어뜨려 먼저 도착한 순서로 당첨자를 정한다.
+// 경품 추첨: 참가자 이름이 적힌 구슬을 핀 코스에 떨어뜨려 당첨자를 정한다.
+// 당첨 방식은 진행자가 고른다: 먼저 도착한 순서(first) 또는 늦게 도착한 순서(last).
 // 서버가 시드로 물리 계산을 끝까지 돌려 결과를 확정하고, 화면들은 같은 시드로 같은 장면을 재생한다.
 // 결과(당첨자)는 연출이 끝나는 시각이 되어야 공개한다.
 import { randomInt } from 'node:crypto';
-import { runRace, timeline } from '../../shared/marbles.js';
+import { fastRate, runRace, timeline } from '../../shared/marbles.js';
 
 const LEAD_MS = 3500; // 시작 버튼 후 카운트다운
 const HOLD_MS = 1500; // 마지막 당첨자 도착 후 결과 발표까지
@@ -16,6 +17,7 @@ export function createDraw(ctx) {
   let manual = []; // 진행자가 직접 넣은 이름 { id, name }
   const excluded = new Set(); // 추첨에서 뺀 대상 key
   let excludeWinners = true; // 이미 당첨된 사람 제외
+  let mode = 'first'; // 당첨 방식: first(먼저 도착) | last(늦게 도착)
   let prizes = []; // { id, name, count }
   let history = []; // { id, prize, winners: [{ key, name }], at }
   let seq = 0;
@@ -55,11 +57,12 @@ export function createDraw(ctx) {
   const game = {
     name: 'draw',
 
-    snapshot: () => ({ manual, excluded: [...excluded], excludeWinners, prizes, history }),
+    snapshot: () => ({ manual, excluded: [...excluded], excludeWinners, mode, prizes, history }),
     restore(data) {
       manual = Array.isArray(data.manual) ? data.manual : [];
       for (const k of data.excluded ?? []) excluded.add(k);
       excludeWinners = data.excludeWinners !== false;
+      mode = data.mode === 'last' ? 'last' : 'first';
       prizes = Array.isArray(data.prizes) ? data.prizes : [];
       history = Array.isArray(data.history) ? data.history : [];
     },
@@ -73,6 +76,9 @@ export function createDraw(ctx) {
         status: draw.status,
         prize: draw.prize ?? '',
         count: draw.count ?? 0,
+        // 진행 중이면 그 판의 방식, 아니면 다음 판에 쓸 방식
+        mode: draw.mode ?? mode,
+        nextMode: mode,
         // 재생에 필요한 정보: 시드와 출발 순서(구슬 번호 = 배열 순서)
         seed: draw.seed ?? null,
         entrants: draw.entrants?.map((e) => ({ name: e.name, mine: e.key === myKey })) ?? [],
@@ -80,6 +86,8 @@ export function createDraw(ctx) {
         firstStep: draw.firstStep ?? null,
         endStep: draw.endStep ?? null,
         revealAt: draw.revealAt ?? null,
+        // 진행자가 고른 공용 보드 카메라 대상 (구슬 번호, null이면 자동). seq가 바뀔 때마다 보드가 따라간다.
+        camera: draw.camera ?? { focus: null, seq: 0 },
         winners: revealed ? draw.winners.map((w, i) => ({ rank: i + 1, name: w.name, index: w.index, mine: w.key === myKey })) : null,
         history: history.map((h) => ({ prize: h.prize, winners: h.winners.map((w) => ({ name: w.name, mine: w.key === myKey })) })),
         prizes: prizes.map((p) => ({ name: p.name, count: p.count, done: history.some((h) => h.prizeId === p.id) })),
@@ -124,6 +132,12 @@ export function createDraw(ctx) {
         changed();
       });
 
+      ctx.onAdmin(socket, 'draw:mode', (value) => {
+        if (value !== 'first' && value !== 'last') return;
+        mode = value;
+        changed();
+      });
+
       ctx.onAdmin(socket, 'draw:prizeAdd', (input) => {
         const name = clean(input?.name, 30);
         const count = Number(input?.count);
@@ -159,15 +173,16 @@ export function createDraw(ctx) {
 
         const seed = randomInt(0, 2 ** 32 - 1);
         const entrants = eligible.map(({ key, name }) => ({ key, name }));
-        const { order, firstStep, endStep } = runRace(seed, entrants.length, count);
+        const { order, keyStep: firstStep, endStep } = runRace(seed, entrants.length, count, mode);
         const startAt = Date.now() + LEAD_MS;
-        const revealAt = startAt + timeline(firstStep, endStep).totalMs + HOLD_MS;
+        const revealAt = startAt + timeline(firstStep, endStep, fastRate(mode, firstStep)).totalMs + HOLD_MS;
         draw = {
           round: draw.round + 1,
           status: 'rolling',
           prize: prizeName || '경품 추첨',
           prizeId: prize?.id ?? null,
           count,
+          mode,
           seed,
           entrants,
           startAt,
@@ -175,10 +190,19 @@ export function createDraw(ctx) {
           endStep,
           revealAt,
           winners: order.map((index) => ({ ...entrants[index], index })),
+          camera: { focus: null, seq: 0 },
         };
         clearTimeout(revealTimer);
         revealTimer = setTimeout(reveal, revealAt - Date.now());
         ack?.({ ok: true });
+        changed();
+      });
+
+      // 공용 보드 카메라: 특정 구슬 따라가기(번호) 또는 자동(null)
+      ctx.onAdmin(socket, 'draw:camera', (index) => {
+        if (draw.status === 'idle') return;
+        if (index !== null && !(Number.isInteger(index) && index >= 0 && index < draw.entrants.length)) return;
+        draw.camera = { focus: index, seq: (draw.camera?.seq ?? 0) + 1 };
         changed();
       });
 
