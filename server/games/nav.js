@@ -21,7 +21,8 @@ const SCREENS = [
 export function createNav(ctx) {
   // screen이 null이면 참가자가 자유롭게 이동.
   // board: 공용 보드에 띄울 화면. null이면 참가자 화면을 따라간다(참가자도 지정이 없으면 QR 대기 화면).
-  const state = { screen: null, seq: 0, board: null };
+  // rules: 공용 보드에 지금 화면의 규칙 설명을 크게 띄울지. 화면을 바꾸면 자동으로 닫는다.
+  const state = { screen: null, seq: 0, board: null, rules: false };
 
   const game = {
     name: 'nav',
@@ -29,6 +30,7 @@ export function createNav(ctx) {
     attach(socket) {
       ctx.onAdmin(socket, 'nav:go', (screen) => {
         if (screen !== null && !SCREENS.includes(screen)) return;
+        if (screen !== state.screen) state.rules = false;
         state.screen = screen;
         state.seq += 1; // 같은 화면을 다시 보내도 참가자를 다시 불러 모을 수 있게 한다.
         ctx.broadcast(game);
@@ -36,7 +38,13 @@ export function createNav(ctx) {
 
       ctx.onAdmin(socket, 'nav:board', (screen) => {
         if (screen !== null && !SCREENS.includes(screen)) return;
+        if (screen !== state.board) state.rules = false;
         state.board = screen;
+        ctx.broadcast(game);
+      });
+
+      ctx.onAdmin(socket, 'nav:rules', (on) => {
+        state.rules = on === true;
         ctx.broadcast(game);
       });
     },

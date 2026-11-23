@@ -36,6 +36,7 @@ export function createBingo(ctx) {
     snapshot: () => ({ state, boards: [...boards], shouts }),
     restore(data) {
       Object.assign(state, data.state);
+      boards.clear(); // 진행자 백업으로 복구할 때도 쓰이므로 기존 값을 비우고 교체한다
       for (const [id, board] of data.boards ?? []) boards.set(id, board);
       shouts = data.shouts ?? [];
       if (!RANGES.includes(state.max)) state.max = 25;

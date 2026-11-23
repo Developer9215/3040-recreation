@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { serverNow, socket, useStore } from '../lib/socket.js';
-import { unlockAudio, useWakeLock } from '../lib/audio.js';
+import { unlockAudio } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 
 export default function Detective() {
@@ -85,8 +85,6 @@ function MusicSeat({ game, onError }) {
   const [loadedTrack, setLoadedTrack] = useState(null); // 다 받아 둔 음원 주소
   const audio = useRef(null);
   if (!audio.current) audio.current = new Audio();
-
-  useWakeLock(unlocked);
 
   // 배정된 곡을 통째로 받아 둔다. 재생 순간에 받기 시작하면 기기마다 시작이 어긋난다.
   useEffect(() => {

@@ -75,23 +75,38 @@ export function createSfx(src) {
   };
 }
 
-/** 화면이 꺼지면 소켓 신호(정지 명령 등)를 못 받을 수 있어 화면 켜짐을 유지한다. */
+/**
+ * 화면이 꺼지면 소켓 신호를 못 받거나 진행을 놓치므로, 페이지가 열려 있는 동안 화면 켜짐을 유지한다.
+ * 앱 최상위(App)에서 한 번만 쓴다. 지원하지 않는 브라우저(또는 http 주소)에서는 아무 일도 하지 않는다.
+ * 브라우저는 탭이 가려지면 잠금을 풀기 때문에 다시 보일 때 새로 요청하고,
+ * 첫 요청이 거절되는 기기(사용자 조작이 필요한 경우)를 위해 터치할 때도 잠금이 없으면 다시 요청한다.
+ */
 export function useWakeLock(active) {
   useEffect(() => {
     if (!active || !navigator.wakeLock) return;
     let lock = null;
+    let pending = false;
     let cancelled = false;
-    const request = () =>
+    const request = () => {
+      if (lock || pending || document.visibilityState !== 'visible') return;
+      pending = true;
       navigator.wakeLock
         .request('screen')
-        .then((l) => (cancelled ? l.release() : (lock = l)))
-        .catch(() => {});
-    const onVisible = () => document.visibilityState === 'visible' && request();
+        .then((l) => {
+          if (cancelled) return l.release();
+          lock = l;
+          l.addEventListener('release', () => lock === l && (lock = null));
+        })
+        .catch(() => {})
+        .finally(() => (pending = false));
+    };
     request();
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', request);
+    document.addEventListener('pointerdown', request, { passive: true });
     return () => {
       cancelled = true;
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', request);
+      document.removeEventListener('pointerdown', request);
       lock?.release();
     };
   }, [active]);

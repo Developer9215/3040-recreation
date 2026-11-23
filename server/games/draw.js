@@ -60,6 +60,7 @@ export function createDraw(ctx) {
     snapshot: () => ({ manual, excluded: [...excluded], excludeWinners, mode, prizes, history }),
     restore(data) {
       manual = Array.isArray(data.manual) ? data.manual : [];
+      excluded.clear();
       for (const k of data.excluded ?? []) excluded.add(k);
       excludeWinners = data.excludeWinners !== false;
       mode = data.mode === 'last' ? 'last' : 'first';
@@ -79,6 +80,7 @@ export function createDraw(ctx) {
         // 진행 중이면 그 판의 방식, 아니면 다음 판에 쓸 방식
         mode: draw.mode ?? mode,
         nextMode: mode,
+        excludeWinners, // 규칙 설명용 (이미 당첨된 사람 제외 여부)
         // 재생에 필요한 정보: 시드와 출발 순서(구슬 번호 = 배열 순서)
         seed: draw.seed ?? null,
         entrants: draw.entrants?.map((e) => ({ name: e.name, mine: e.key === myKey })) ?? [],
@@ -95,7 +97,6 @@ export function createDraw(ctx) {
       if (isAdmin) {
         view.pool = pool().map(({ clientId: id, ...e }) => ({ ...e, connected: id ? ctx.isConnected(id) : null }));
         view.manual = manual;
-        view.excludeWinners = excludeWinners;
         view.prizes = prizes.map((p) => ({ ...p, done: history.some((h) => h.prizeId === p.id) }));
         view.history = history.map((h) => ({ id: h.id, prize: h.prize, winners: h.winners }));
         // 진행자도 발표 전에는 결과를 보지 않는다(같은 화면을 띄워 둘 수 있으므로)

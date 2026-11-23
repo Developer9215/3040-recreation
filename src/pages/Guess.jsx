@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { serverNow, socket, useStore } from '../lib/socket.js';
-import { useWakeLock } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 import RankList, { Center } from '../components/RankList.jsx';
 
@@ -25,8 +24,6 @@ function Game() {
     if (connected && status === 'idle' && game.joined === false) socket.emit('guess:join');
   }, [connected, status, game?.joined]);
 
-  useWakeLock(status === 'writing' || status === 'playing');
-
   if (!game) return <p className="text-slate-400">서버에 연결하는 중…</p>;
 
   if (status === 'idle') {
@@ -39,6 +36,7 @@ function Game() {
           <p>① 다른 참가자 한 명이 내 제시어를 정해 줍니다. 나는 다른 누군가의 제시어를 정해 줍니다.</p>
           <p className="mt-2">② 내 화면에는 내 제시어만 가려지고, 다른 사람들의 제시어는 보입니다.</p>
           <p className="mt-2">③ 예/아니오 질문으로 추리해서, 알 것 같으면 폰에 답을 입력하세요.</p>
+          <p className="mt-2 font-bold text-amber-200">🏅 맞히면 +1점, 내가 정해 준 제시어를 그 사람이 맞혀도 나에게 +1점!</p>
         </div>
       </Center>
     );
@@ -96,6 +94,9 @@ function WriteCard({ target }) {
       <p className="text-sm text-slate-400">
         {target.name}님에게만 보이지 않습니다. 사람·동물·물건·음식처럼 질문으로 맞힐 수 있는 것으로 정해 주세요.
       </p>
+      <p className="rounded-lg bg-amber-900/40 p-2 text-sm text-amber-100">
+        🏅 {target.name}님이 맞히면 <b>나도 +1점</b>! 너무 어려운 제시어는 나에게도 손해예요.
+      </p>
       <input
         className="input text-lg"
         value={value}
@@ -151,7 +152,8 @@ function MyCard({ game }) {
       <section className="rounded-2xl bg-emerald-600 p-5 text-center">
         <p className="text-sm text-emerald-100">내 제시어</p>
         <p className="mt-1 text-4xl font-black break-all">{me.word}</p>
-        <p className="mt-2 text-lg font-bold">🎉 {me.rank ? `${me.rank}등으로 ` : ''}맞혔어요!</p>
+        <p className="mt-2 text-lg font-bold">🎉 맞혔어요! +1점</p>
+        <MyPoints me={me} className="text-emerald-100" />
         <p className="mt-1 text-sm text-emerald-100">이제 다른 사람들의 질문에 답해 주세요.</p>
       </section>
     );
@@ -191,23 +193,33 @@ function MyCard({ game }) {
           땡! "{feedback.text}"은(는) 아니에요. ({me.attempts}번 시도)
         </p>
       )}
+      <MyPoints me={me} className="text-indigo-200" />
     </form>
+  );
+}
+
+/** 내 점수와 출제 점수 현황 */
+function MyPoints({ me, className = '' }) {
+  return (
+    <p className={`mt-2 text-center text-sm ${className}`}>
+      내 점수 <b>{me.points}점</b>
+      {me.writeTotal > 0 && ` · 내가 정해 준 제시어 ${me.writeSolved}/${me.writeTotal}명 맞힘`}
+    </p>
   );
 }
 
 function TeamProgress({ teams }) {
   return (
     <section className="card flex flex-col gap-1">
-      <h2 className="text-sm font-bold text-slate-300">팀별 맞힌 인원</h2>
+      <h2 className="text-sm font-bold text-slate-300">팀 점수 (맞힌 사람 +1, 출제자 +1)</h2>
       {teams.map((t) => (
         <div key={t.name} className="flex items-center gap-3">
-          <span className="w-20 shrink-0 truncate font-bold">{t.name}</span>
-          <span className="h-3 flex-1 overflow-hidden rounded-full bg-slate-700">
-            <span className="block h-full bg-emerald-500" style={{ width: `${t.ratio * 100}%` }} />
+          <span className="w-6 shrink-0 text-center text-sm text-slate-400">{t.rank}</span>
+          <span className="min-w-0 flex-1 truncate font-bold">{t.name}</span>
+          <span className="text-xs text-slate-400">
+            맞힘 {t.solved}/{t.members}
           </span>
-          <span className="font-mono text-sm">
-            {t.solved}/{t.members}
-          </span>
+          <span className="w-12 text-right font-mono font-bold">{t.points}점</span>
         </div>
       ))}
     </section>
@@ -232,7 +244,7 @@ function Board({ game }) {
           </p>
           <p className="mt-1 text-2xl font-black break-all">{p.word ?? '❓'}</p>
           <p className="mt-1 h-5 text-xs font-bold text-emerald-300">
-            {p.solved && `✓ 맞힘${p.rank && game.mode === 'solo' ? ` · ${p.rank}등` : ''}`}
+            {p.solved && '✓ 맞힘'}
           </p>
         </div>
       ))}
@@ -257,23 +269,24 @@ function Results({ game }) {
               ? me.rank === 1
                 ? '🏆 1등!'
                 : `${me.rank}등`
-              : '아쉽게도 못 맞혔어요'}
+              : '아쉽게도 점수를 얻지 못했어요'}
         </p>
+        <MyPoints me={me} className="text-slate-200" />
       </section>
       {game.mode === 'team' ? (
         <RankList
           rows={game.teams.map((t) => ({
             rank: t.rank,
             label: t.isTeam ? `${t.name} (${t.members}명)` : t.name,
-            value: `${t.solved}/${t.members}명 · ${Math.round(t.ratio * 100)}%`,
+            value: `${t.points}점 · 맞힘 ${t.solved}/${t.members}`,
             highlight: t.rank === 1,
           }))}
         />
       ) : (
         <RankList
           rows={[...game.players]
-            .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity))
-            .map((p) => ({ rank: p.rank, label: p.name, value: p.solved ? '맞힘' : '못 맞힘', highlight: p.rank === 1, dim: !p.solved }))}
+            .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || b.points - a.points)
+            .map((p) => ({ rank: p.rank, label: p.name, value: `${p.points}점${p.solved ? ' · 맞힘' : ''}`, highlight: p.rank === 1, dim: !p.points }))}
         />
       )}
       <Board game={game} />

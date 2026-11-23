@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { socket, useStore } from '../lib/socket.js';
 import { seconds } from '../lib/screens.js';
-import { useWakeLock } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 import RankList, { Center } from '../components/RankList.jsx';
 
@@ -21,8 +20,6 @@ function ReactionGame() {
   const { status, round, me } = reaction ?? {};
   const goAt = useRef(null); // 초록색 신호를 받은 시각(기기 기준)
   const prevStatus = useRef(null);
-
-  useWakeLock(true);
 
   // 대기 화면을 보고 있다가 신호를 받은 경우에만 기기에서 반응 시간을 잰다.
   useLayoutEffect(() => {

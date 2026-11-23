@@ -41,8 +41,9 @@ function Live({ relay }) {
       <div>
         <p className="text-xs text-slate-400">{question.corner}</p>
         <p className="text-xl font-black">{question.text}</p>
-        {question.answer && <p className="mt-1 text-sm text-amber-300">정답 예: {question.answer}</p>}
       </div>
+      {/* 문제가 바뀌면(round) 체크 표시를 새로 시작 */}
+      {question.answer && <Answers key={relay.round} answer={question.answer} />}
       {status === 'open' && lastFail && <p className="text-sm text-rose-300">방금 땡!: {lastFail} — 버저가 다시 열렸습니다 (모든 팀 가능)</p>}
 
       {status === 'open' && (
@@ -97,6 +98,54 @@ function Live({ relay }) {
 
       {status === 'done' && <Done relay={relay} />}
     </section>
+  );
+}
+
+/** "베드로, 안드레, 요한" → ['베드로', '안드레', '요한'] */
+const splitAnswers = (answer) =>
+  answer
+    .split(/[,，、/]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/** 진행자만 보는 모범 답안. 누르면 '나온 답'으로 표시해 중복 답을 바로 알아볼 수 있다. */
+function Answers({ answer }) {
+  const items = splitAnswers(answer);
+  const [said, setSaid] = useState(() => new Set());
+  const toggle = (i) =>
+    setSaid((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-slate-900 p-3">
+      <div className="flex items-center justify-between text-xs text-slate-400">
+        <span>🔒 모범 답안 (진행자만 보임){items.length > 1 && ` · ${items.length}개`}</span>
+        {said.size > 0 && (
+          <button className="underline" onClick={() => setSaid(new Set())}>
+            나온 답 {said.size}개 · 표시 지우기
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((a, i) => (
+          <button
+            key={i}
+            onClick={() => toggle(i)}
+            className={`rounded-lg px-2.5 py-1.5 text-sm font-bold active:scale-95 ${
+              said.has(i) ? 'bg-emerald-800 text-emerald-200' : 'bg-slate-700 text-amber-200'
+            }`}
+          >
+            {said.has(i) && '✓ '}
+            {a}
+          </button>
+        ))}
+      </div>
+      {items.length > 1 && <p className="text-xs text-slate-500">참가자가 말한 답을 누르면 표시됩니다. 같은 답이 또 나오면 땡!</p>}
+    </div>
   );
 }
 
@@ -187,7 +236,10 @@ function QuestionList({ relay, onAsk }) {
               className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left ${relay.question?.id === q.id ? 'bg-indigo-700' : q.played ? 'bg-slate-900 text-slate-500' : 'bg-slate-700'}`}
               onClick={() => confirmAsk({ id: q.id })}
             >
-              <span className="min-w-0 flex-1">{q.text}</span>
+              <span className="min-w-0 flex-1">
+                {q.text}
+                {q.answer && <span className="block truncate text-xs text-slate-400">답: {q.answer}</span>}
+              </span>
               {q.played && <span className="shrink-0 text-xs">✓ 진행함</span>}
             </button>
           ))}

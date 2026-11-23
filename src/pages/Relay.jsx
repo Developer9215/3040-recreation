@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { socket, useStore } from '../lib/socket.js';
-import { createSfx, useWakeLock } from '../lib/audio.js';
+import { createSfx } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 import { Center } from '../components/RankList.jsx';
 
@@ -44,8 +44,6 @@ function Game() {
   const [unlocked, setUnlocked] = useState(false);
   const sfx = useRef(null);
   if (!sfx.current) sfx.current = createSfx('/sounds/victory.mp3');
-
-  useWakeLock(unlocked);
 
   // 우리 팀이 버저를 가져온 기기에서만 효과음
   useEffect(() => {

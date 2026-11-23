@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { socket, useStore } from '../lib/socket.js';
 import { SCREENS } from '../lib/screens.js';
+import { RULES } from '../lib/rules.js';
 import DetectiveAdmin from './admin/DetectiveAdmin.jsx';
 import GuessAdmin from './admin/GuessAdmin.jsx';
 import SketchAdmin from './admin/SketchAdmin.jsx';
@@ -11,6 +12,7 @@ import MiniAdmin from './admin/MiniAdmin.jsx';
 import ScoreAdmin from './admin/ScoreAdmin.jsx';
 import DrawAdmin from './admin/DrawAdmin.jsx';
 import QuickScore from './admin/QuickScore.jsx';
+import AutoBackup from './admin/AutoBackup.jsx';
 
 const TABS = [
   { id: 'detective', label: '🕵️ 진짜?가짜!', Panel: DetectiveAdmin },
@@ -25,15 +27,34 @@ const TABS = [
 ];
 const PIN_KEY = 'adminPin';
 
+/**
+ * 무료 호스팅(Render)은 HTTP 요청이 15분 동안 없으면 서버를 재운다(실시간 연결만으로는 부족할 수 있음).
+ * 잠들면 진행 중인 게임 상태가 사라지므로, 진행자 화면이 열려 있는 동안만 4분마다 가벼운 요청을 보낸다.
+ * (진행자 한 명이면 충분하므로 참가자·보드 화면은 보내지 않는다)
+ */
+const KEEP_AWAKE_MS = 4 * 60 * 1000;
+function useKeepAwakeServer() {
+  useEffect(() => {
+    const ping = () => fetch('/healthz', { cache: 'no-store' }).catch(() => {});
+    const timer = setInterval(ping, KEEP_AWAKE_MS);
+    return () => clearInterval(timer);
+  }, []);
+}
+
 export default function Admin() {
   const connected = useStore('connected');
   const [authed, setAuthed] = useState(null); // null: 확인 중
   const [pin, setPin] = useState('');
   const [tab, setTab] = useState('detective');
+  const [server, setServer] = useState(null); // { bootId, startedEmpty } 자동 백업용
+  useKeepAwakeServer();
 
   const join = async (value) => {
     const res = await socket.emitWithAck('admin:join', value);
-    if (res.ok) sessionStorage.setItem(PIN_KEY, value);
+    if (res.ok) {
+      sessionStorage.setItem(PIN_KEY, value);
+      setServer({ bootId: res.bootId, startedEmpty: res.startedEmpty });
+    }
     setAuthed(res.ok);
   };
 
@@ -77,6 +98,8 @@ export default function Admin() {
   const { Panel, label } = TABS.find((t) => t.id === tab);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+      {/* 서버가 다시 켜지면(bootId가 바뀌면) 새로 만들어 복구 여부를 다시 판단한다 */}
+      {server && <AutoBackup key={server.bootId} server={server} />}
       <ScreenSender />
       {/* 어느 탭에서든 바로 점수를 줄 수 있게 위에 고정. 기록에는 지금 탭 이름이 남는다. */}
       <QuickScore note={label.replace(/^\S+\s/, '')} />
@@ -101,6 +124,8 @@ function ScreenSender() {
   const nav = useStore('nav');
   const current = nav?.screen ?? null;
   const board = nav?.board ?? null;
+  const boardScreen = board ?? current ?? '/'; // 지금 보드에 떠 있는 화면
+  const boardLabel = SCREENS.find((s) => s.path === boardScreen)?.label;
 
   return (
     <section className="card flex flex-col gap-2">
@@ -154,9 +179,20 @@ function ScreenSender() {
           </button>
         ))}
       </div>
+      <button
+        className={`btn py-3 ${nav?.rules ? 'bg-sky-400 text-slate-900' : 'bg-slate-700'}`}
+        disabled={!RULES[boardScreen]}
+        onClick={() => socket.emit('nav:rules', !nav?.rules)}
+      >
+        {!RULES[boardScreen]
+          ? '📖 규칙 설명 (게임 화면일 때 쓸 수 있어요)'
+          : nav?.rules
+            ? `📖 규칙 설명 닫기 (${boardLabel})`
+            : `📖 보드에 규칙 설명 띄우기 (${boardLabel})`}
+      </button>
       <p className="text-xs text-slate-400">
         태블릿에서 <span className="font-mono">/board</span> 주소를 열어 두세요. 기본은 참가자 화면을 따라가며, 참가자 화면 지정이 없으면 접속 QR을 보여 줍니다.
-        {board !== null && ' 지금은 보드만 따로 지정된 상태입니다.'}
+        {board !== null && ' 지금은 보드만 따로 지정된 상태입니다.'} 규칙 설명은 대기 중에는 자동으로 보이고, 게임 중에도 위 버튼으로 띄울 수 있습니다(화면을 바꾸면 자동으로 닫힘).
       </p>
     </section>
   );

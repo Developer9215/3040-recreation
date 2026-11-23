@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { serverNow, socket, useStore } from '../lib/socket.js';
-import { useWakeLock } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 import RankList, { Center } from '../components/RankList.jsx';
 
@@ -25,8 +24,6 @@ function TapGame() {
 
   const { status, round, startAt, endAt, joined } = tap ?? {};
   const running = status === 'running';
-
-  useWakeLock(true);
 
   // 참가 등록 (진행자가 초기화한 뒤에도 자동으로 다시 등록)
   useEffect(() => {

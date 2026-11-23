@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { serverNow, socket, useStore } from '../lib/socket.js';
-import { useWakeLock } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 import RankList, { Center } from '../components/RankList.jsx';
 import SketchCanvas, { COLORS, ERASER } from '../components/SketchCanvas.jsx';
@@ -35,8 +34,6 @@ function Game() {
   useEffect(() => {
     if (connected && status === 'idle' && game.joined === false) socket.emit('sketch:join');
   }, [connected, status, game?.joined]);
-
-  useWakeLock(!!status && status !== 'idle');
 
   if (!game) return <p className="text-slate-400">서버에 연결하는 중…</p>;
 

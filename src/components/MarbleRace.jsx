@@ -53,6 +53,8 @@ export default function MarbleRace({ draw, wide = false, interactive = false, re
     let raf = 0;
     let camTop = -34;
     let lastPanel = 0;
+    let lastSig = '';
+    let lastRows = '';
 
     const frame = () => {
       raf = requestAnimationFrame(frame);
@@ -89,6 +91,20 @@ export default function MarbleRace({ draw, wide = false, interactive = false, re
       else followY = race.finished.length ? course.finishY : Math.max(...running.map((m) => m.y));
       const ratio = picked || last ? 0.5 : 0.55;
       const want = ms < 0 ? -34 : Math.min(course.height + 6 - viewH, Math.max(-34, followY - viewH * ratio));
+      // 구슬이 멈추고 카메라도 자리를 잡았으면, 바뀐 것이 없는 프레임은 그리지 않는다 (결과 화면을 오래 띄워도 배터리·발열 절약)
+      const mini = miniRef.current;
+      const sig = [
+        race.stepCount,
+        focusRef.current,
+        winnersRef.current?.size ?? -1,
+        canvas.width,
+        canvas.height,
+        mini?.clientWidth,
+        mini?.clientHeight,
+        ms < 0 ? Math.ceil(-ms / 1000) : 0,
+      ].join('|');
+      if (sig === lastSig && Math.abs(want - camTop) < 0.02) return;
+      lastSig = sig;
       camTop += (want - camTop) * 0.12;
       viewRef.current = { scale, offsetX, camTop, dpr, marbles: race.marbles };
 
@@ -216,7 +232,6 @@ export default function MarbleRace({ draw, wide = false, interactive = false, re
       }
 
       // 미니맵: 코스 전체를 세로로 줄여서, 모든 구슬과 지금 보는 범위를 표시한다
-      const mini = miniRef.current;
       if (mini) {
         const mw = Math.round(mini.clientWidth * dpr);
         const mh = Math.round(mini.clientHeight * dpr);
@@ -312,8 +327,13 @@ export default function MarbleRace({ draw, wide = false, interactive = false, re
             .map((m, i) => ({ index: m.i, label: `${race.finished.length + i + 1}위` }));
           rows = [...finished, ...rest];
         }
-        orderRef.current = rows.map((r) => r.index);
-        setStandings(rows);
+        // 순위가 그대로면 다시 그리지 않는다 (React 재렌더 절약)
+        const key = rows.map((r) => `${r.index}:${r.label}:${r.top ? 1 : 0}`).join(',');
+        if (key !== lastRows) {
+          lastRows = key;
+          orderRef.current = rows.map((r) => r.index);
+          setStandings(rows);
+        }
         setCountdown(ms < 0 ? Math.ceil(-ms / 1000) : null);
       }
     };
@@ -461,22 +481,3 @@ export default function MarbleRace({ draw, wide = false, interactive = false, re
   );
 }
 
-/** 당첨 발표 꽃가루 */
-export function Confetti() {
-  const pieces = Array.from({ length: 60 }, (_, i) => i);
-  return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden">
-      {pieces.map((i) => (
-        <span
-          key={i}
-          className="absolute top-0 block h-3 w-2 rounded-sm"
-          style={{
-            left: `${(i * 37) % 100}%`,
-            background: colorOf(i),
-            animation: `confetti-fall ${2.5 + ((i * 7) % 20) / 10}s linear ${((i * 13) % 30) / 10}s infinite`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}

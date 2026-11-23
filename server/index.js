@@ -91,10 +91,52 @@ for (const game of games) {
   const data = saved?.games?.[game.name];
   if (data && game.restore) game.restore(data);
 }
-const save = createSaver(DATA_FILE, () => ({
+const snapshotAll = () => ({
   profiles: [...profiles],
   games: Object.fromEntries(games.filter((g) => g.snapshot).map((g) => [g.name, g.snapshot()])),
-}));
+});
+const save = createSaver(DATA_FILE, snapshotAll);
+
+// 진행자 폰 자동 백업용. 무료 호스팅은 재시작되면 저장 파일까지 사라지므로,
+// 진행자 화면이 상태를 주기적으로 받아 기기에 보관했다가 서버가 비어 있으면 복구한다.
+// BOOT_ID: 서버가 다시 켜졌는지 구분하는 값, startedEmpty: 저장 파일 없이 빈 상태로 켜졌는지
+const BOOT_ID = `${Date.now().toString(36)}${randomInt(1e9).toString(36)}`;
+let startedEmpty = !saved;
+
+/** 백업 데이터로 전체 교체. 형식이 이상하면 아무것도 바꾸지 않는다. */
+function restoreAll(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.profiles) || !data.games || typeof data.games !== 'object') return false;
+  const entries = data.profiles.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && e[0] && e[0].length <= 64 && e[1] && typeof e[1] === 'object');
+  profiles.clear();
+  for (const [id, p] of entries) ctx.setProfile(id, p);
+  for (const game of games) {
+    const part = data.games[game.name];
+    if (part && typeof part === 'object' && game.restore) game.restore(part);
+  }
+  startedEmpty = false;
+  return true;
+}
+
+/**
+ * 이벤트 처리 중 예외가 나도 서버 전체가 꺼지지 않게 한다.
+ * (예: 응답 콜백 자리에 함수가 아닌 값이 오면 ack?.()가 예외를 던진다)
+ * 소켓 하나의 잘못된 메시지로 모든 참가자의 진행 상태가 날아가는 것을 막는다.
+ * 로그에는 이벤트 이름과 오류 메시지만 남기고 보낸 값(참가자 입력)은 남기지 않는다.
+ */
+function guardHandlers(socket) {
+  const on = socket.on.bind(socket);
+  socket.on = (event, handler) =>
+    on(event, (...args) => {
+      try {
+        return handler(...args);
+      } catch (err) {
+        console.error(`[${event}] 처리 중 오류:`, err.message);
+        // 응답을 기다리는 화면이 멈추지 않게 오류로 답한다. (이미 답했다면 socket.io가 무시)
+        const ack = args.at(-1);
+        if (typeof ack === 'function') ack({ ok: false, error: '서버에서 처리하지 못했습니다. 다시 시도해 주세요.' });
+      }
+    });
+}
 
 io.on('connection', (socket) => {
   const { clientId, name, team, board } = socket.handshake.auth ?? {};
@@ -102,6 +144,7 @@ io.on('connection', (socket) => {
     socket.disconnect(true);
     return;
   }
+  guardHandlers(socket);
   socket.data.clientId = clientId;
   socket.data.isAdmin = false;
   // 앞에 세워 두는 공용 보드(태블릿). 참가자로 등록하지 않고 모두가 봐도 되는 정보만 받는다.
@@ -123,13 +166,30 @@ io.on('connection', (socket) => {
   socket.on('admin:join', (pin, ack) => {
     const ok = pin === ADMIN_PIN;
     socket.data.isAdmin = ok;
-    ack?.({ ok });
+    ack?.(ok ? { ok, bootId: BOOT_ID, startedEmpty } : { ok });
     // 빈 값은 화면 진입 시 자동 확인이므로 오류 횟수에 넣지 않는다.
     if (!ok && pin) {
       socket.data.pinFails = (socket.data.pinFails ?? 0) + 1;
       if (socket.data.pinFails >= MAX_PIN_FAILS) socket.disconnect(true);
     }
     if (ok) games.forEach((game) => socket.emit(`${game.name}:state`, game.view(socket)));
+  });
+
+  // 진행자 폰 자동 백업: 지금 상태 받기 / 백업으로 복구
+  ctx.onAdmin(socket, 'backup:get', (ack) => ack?.({ bootId: BOOT_ID, at: Date.now(), data: snapshotAll() }));
+  ctx.onAdmin(socket, 'backup:restore', (data, ack) => {
+    if (!restoreAll(data)) return ack?.({ ok: false, error: '백업 형식이 올바르지 않습니다.' });
+    // 접속해 있는 참가자: 백업에 있으면 복구된 이름·팀을 기기에 알려 주고,
+    // 백업 이후에 처음 들어온 사람이면 접속할 때 보낸 이름으로 다시 등록한다.
+    for (const s of io.sockets.sockets.values()) {
+      if (s.data.isBoard) continue;
+      const p = profiles.get(s.data.clientId);
+      if (p?.name) s.emit('profile:set', p);
+      else if (clean(s.handshake.auth?.name)) ctx.setProfile(s.data.clientId, s.handshake.auth);
+    }
+    ctx.broadcastAll();
+    console.log('진행자 백업으로 상태를 복구했습니다.');
+    ack?.({ ok: true, startedEmpty });
   });
 
   games.forEach((game) => game.attach(socket));
@@ -141,6 +201,9 @@ io.on('connection', (socket) => {
 
   ctx.broadcastAll();
 });
+
+// 열려 있는 화면이 몇 분마다 부른다. 호스팅(Render 무료 플랜)은 HTTP 요청이 한동안 없으면 서버를 재우기 때문.
+app.get('/healthz', (req, res) => res.type('text').send('ok'));
 
 app.use('/sounds', express.static(SOUNDS_DIR));
 

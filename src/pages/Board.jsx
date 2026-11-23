@@ -1,13 +1,14 @@
 // 공용 보드: 앞에 세워 둔 태블릿에 띄우는 화면. 진행자가 지정한 화면(없으면 참가자 화면)을 따라가며,
 // 모두가 봐도 되는 정보만 크게 보여 준다. 참가자로 등록되지 않는다.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { serverNow, useStore } from '../lib/socket.js';
-import { useWakeLock } from '../lib/audio.js';
 import { SCREENS, seconds } from '../lib/screens.js';
-import MarbleRace, { Confetti } from '../components/MarbleRace.jsx';
+import MarbleRace from '../components/MarbleRace.jsx';
+import Confetti from '../components/Confetti.jsx';
 import SketchCanvas from '../components/SketchCanvas.jsx';
 import { RelayChain } from './Relay.jsx';
+import { RULES, RULE_STORES } from '../lib/rules.js';
 
 const TITLES = {
   '/detective': '🕵️ 명탐정 게임: 진짜? 가짜!',
@@ -42,16 +43,20 @@ const joinUrl = () => `${location.origin}/`;
 export default function Board() {
   const nav = useStore('nav');
   const connected = useStore('connected');
-  useWakeLock(true);
 
   const screen = nav?.board ?? nav?.screen ?? '/';
   const Game = BOARDS[screen];
   const title = TITLES[screen] ?? '🎉 3040 레크리에이션';
+  // 진행자가 [규칙 설명 띄우기]를 누르면 게임 화면 대신 규칙을 크게 보여 준다
+  const showRules = !!nav?.rules && !!RULES[screen];
 
   return (
     <div className="flex h-dvh flex-col gap-4 overflow-hidden bg-slate-950 p-6">
       <header className="flex shrink-0 items-center gap-4">
-        <h1 className="min-w-0 flex-1 truncate text-4xl font-black">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-4xl font-black">
+          {title}
+          {showRules && <span className="ml-3 text-3xl text-sky-300">📖 게임 규칙</span>}
+        </h1>
         <FullscreenButton />
         <span className={`text-sm ${connected ? 'text-emerald-400' : 'text-rose-400'}`}>●</span>
         {Game && (
@@ -65,7 +70,7 @@ export default function Board() {
           </div>
         )}
       </header>
-      <main className="flex min-h-0 flex-1 flex-col">{Game ? <Game /> : <Lobby />}</main>
+      <main className="flex min-h-0 flex-1 flex-col">{showRules ? <RulesView key={screen} path={screen} /> : Game ? <Game /> : <Lobby />}</main>
     </div>
   );
 }
@@ -137,6 +142,80 @@ function BigRank({ rows, limit = 10 }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+// ---------------------------------------------------------------- 규칙 설명
+const NUMS = ['①', '②', '③', '④', '⑤', '⑥'];
+const MIN_SCALE = 0.6;
+
+/**
+ * 글자가 칸을 넘치지 않게 크기 배율을 맞춘다. [data-fit] 칸 중 하나라도 넘치면 배율을 5%씩 줄인다.
+ * 내용(key)이 바뀌거나 화면 크기가 바뀌면 원래 크기부터 다시 맞춘다.
+ */
+function useFitScale(key) {
+  const ref = useRef(null);
+  const [fit, setFit] = useState({ key, scale: 1 });
+  const scale = fit.key === key ? fit.scale : 1;
+  useEffect(() => {
+    const onResize = () => setFit({ key, scale: 1 });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [key]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || scale <= MIN_SCALE) return;
+    const over = [...el.querySelectorAll('[data-fit]')].some((s) => s.scrollHeight > s.clientHeight + 1);
+    if (over) setFit({ key, scale: Math.round((scale - 0.05) * 100) / 100 });
+  });
+  return { ref, scale };
+}
+
+/** 게임 규칙을 크게 보여 준다 (src/lib/rules.js). footer: 아래에 붙일 안내(참가 인원 등) */
+function RulesView({ path, footer }) {
+  const state = useStore(RULE_STORES[path]);
+  const rule = RULES[path]?.(state);
+  const fit = useFitScale(JSON.stringify(rule ?? null));
+  if (!rule) return null;
+  const side = [
+    rule.judge && { title: '⚖️ 판정', color: 'text-rose-300', items: rule.judge },
+    rule.score && { title: '🏅 점수', color: 'text-emerald-300', items: rule.score },
+  ].filter(Boolean);
+  // 글자 크기는 em 단위: 내용이 칸을 넘치면 useFitScale이 전체 크기를 조금씩 줄인다
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-5">
+      <div ref={fit.ref} style={{ fontSize: `${fit.scale}rem` }} className={`grid min-h-0 flex-1 gap-5 ${side.length ? 'md:grid-cols-2' : ''}`}>
+        <section data-fit className="flex min-h-0 flex-col gap-[0.8em] overflow-hidden rounded-3xl bg-slate-800 p-7">
+          <h2 className="text-[1.875em] font-black text-sky-300">🎮 이렇게 해요</h2>
+          <ol className="flex flex-col gap-[0.6em]">
+            {rule.how.map((t, i) => (
+              <li key={i} className="flex gap-3 text-[1.875em] leading-snug font-bold break-keep">
+                <span className="shrink-0 text-amber-300">{NUMS[i]}</span>
+                <span>{t}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+        {side.length > 0 && (
+          <div data-fit className="flex min-h-0 flex-col gap-5 overflow-hidden">
+            {side.map((box) => (
+              <section key={box.title} className="flex shrink-0 flex-col gap-[0.5em] rounded-3xl bg-slate-900 p-6 ring-1 ring-slate-700">
+                <h2 className={`text-[1.5em] font-black ${box.color}`}>{box.title}</h2>
+                <ul className="flex flex-col gap-[0.4em]">
+                  {box.items.map((t, i) => (
+                    <li key={i} className="flex gap-2 text-[1.5em] leading-snug break-keep text-slate-200">
+                      <span className="shrink-0 text-slate-500">•</span>
+                      <span>{t}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+      {footer && <div className="shrink-0 text-center text-3xl font-black text-emerald-400">{footer}</div>}
+    </div>
   );
 }
 
@@ -223,19 +302,7 @@ function GuessBoard() {
   const now = useNow(g?.status === 'playing' && !!g?.endAt, 250);
   if (!g) return null;
 
-  if (g.status === 'idle') {
-    return (
-      <Big className="gap-6">
-        <p className="text-6xl font-black">폰에서 [양세찬 게임] 화면을 열어 주세요</p>
-        <p className="text-4xl text-emerald-400">참가 신청 {g.joinedCount}명</p>
-        <div className="mt-4 max-w-4xl text-left text-2xl text-slate-300">
-          <p>① 다른 참가자 한 명이 내 제시어를 정해 줍니다.</p>
-          <p className="mt-2">② 내 폰에는 내 제시어만 가려지고, 다른 사람 제시어는 보입니다.</p>
-          <p className="mt-2">③ 예/아니오 질문으로 추리해서 폰에 답을 입력하세요.</p>
-        </div>
-      </Big>
-    );
-  }
+  if (g.status === 'idle') return <RulesView path="/guess" footer={`폰에서 [양세찬 게임] 화면을 열어 주세요 · 참가 신청 ${g.joinedCount}명`} />;
 
   if (g.status === 'writing') {
     return (
@@ -306,19 +373,7 @@ function SketchBoard() {
   const now = useNow(drawing, 250);
   if (!s) return null;
 
-  if (s.status === 'idle') {
-    return (
-      <Big className="gap-6">
-        <p className="text-6xl font-black">폰에서 [그림 맞히기] 화면을 열어 주세요</p>
-        <p className="text-4xl text-emerald-400">참가 신청 {s.joinedCount}명</p>
-        <div className="mt-4 max-w-4xl text-left text-2xl text-slate-300">
-          <p>① 차례가 되면 내 폰에 제시어가 나와요. 폰에 그림으로 그려 주세요.</p>
-          <p className="mt-2">② 그림은 이 화면과 모두의 폰에 실시간으로 그려집니다.</p>
-          <p className="mt-2">③ 정답을 폰에 입력하세요. 가장 먼저 맞힌 사람이 점수를 받아요!</p>
-        </div>
-      </Big>
-    );
-  }
+  if (s.status === 'idle') return <RulesView path="/sketch" footer={`폰에서 [그림 맞히기] 화면을 열어 주세요 · 참가 신청 ${s.joinedCount}명`} />;
 
   const team = s.mode === 'team';
   const rows = s.standings.map((x) => ({
@@ -398,17 +453,18 @@ function RelayBoard() {
 
   if (status === 'idle' || !question) {
     return (
-      <Big className="gap-6">
-        <p className="text-6xl font-black">폰에서 [줄줄이 말해요] 화면을 열어 주세요</p>
-        <p className="text-3xl text-slate-300">버저를 가장 먼저 누른 팀이 도전! 팀원이 4명이면 1-2-3-4-3-2-1 순서로 이어 말하면 성공</p>
-        <div className="flex flex-wrap justify-center gap-3">
-          {r.teams.map((t) => (
-            <span key={t.name} className="rounded-2xl bg-slate-800 px-6 py-3 text-3xl font-bold">
-              {t.name} <span className="text-slate-400">{t.size}명</span>
-            </span>
-          ))}
-        </div>
-      </Big>
+      <RulesView
+        path="/relay"
+        footer={
+          <div className="flex flex-wrap justify-center gap-3">
+            {r.teams.map((t) => (
+              <span key={t.name} className="rounded-2xl bg-slate-800 px-6 py-2 text-3xl font-bold text-slate-100">
+                {t.name} <span className="text-slate-400">{t.size}명</span>
+              </span>
+            ))}
+          </div>
+        }
+      />
     );
   }
 
@@ -535,7 +591,7 @@ function TapBoard() {
   const running = t?.status === 'running';
   const now = useNow(running);
   if (!t) return null;
-  if (t.status === 'idle') return <Waiting text="👆 터치 대결 준비" sub={`참가 ${t.players}명 · ${t.mode === 'team' ? '팀전' : '개인전'}`} />;
+  if (t.status === 'idle') return <RulesView path="/mini/tap" footer={`폰에서 [터치 대결] 화면을 열어 주세요 · 참가 ${t.players}명`} />;
   if (t.status === 'ended') {
     return (
       <BigRank
@@ -563,7 +619,7 @@ function TapBoard() {
 function ReactionBoard() {
   const r = useStore('reaction');
   if (!r) return null;
-  if (r.status === 'idle') return <Waiting text="⚡ 반응속도 대결 준비" sub="화면이 초록색으로 바뀌면 가장 빨리 터치!" />;
+  if (r.status === 'idle') return <RulesView path="/mini/reaction" footer="폰에서 [반응속도] 화면을 열어 주세요" />;
   if (r.status === 'waiting') {
     return (
       <Big className="rounded-3xl bg-rose-700">
@@ -597,7 +653,7 @@ function TimingBoard() {
   const running = t?.status === 'running';
   const now = useNow(running, 50);
   if (!t) return null;
-  if (t.status === 'idle') return <Waiting text="⏱ 감으로 초 맞히기 준비" sub="타이머는 처음 3초만 보이고 사라져요" />;
+  if (t.status === 'idle') return <RulesView path="/mini/timing" footer="폰에서 [초 맞히기] 화면을 열어 주세요" />;
   if (t.status === 'ended') {
     return (
       <BigRank
@@ -624,7 +680,7 @@ function TimingBoard() {
 function PollBoard() {
   const p = useStore('poll');
   if (!p) return null;
-  if (p.status === 'idle') return <Waiting text="🗳 질문을 기다리는 중" />;
+  if (p.status === 'idle') return <RulesView path="/mini/poll" footer="🗳 질문을 기다리는 중" />;
   const closed = p.status === 'closed';
 
   let body;

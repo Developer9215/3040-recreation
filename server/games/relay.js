@@ -37,6 +37,7 @@ export function createRelay(ctx, { quizFile }) {
 
     snapshot: () => ({ played: [...played] }),
     restore(data) {
+      played.clear();
       for (const id of data.played ?? []) played.add(id);
     },
 

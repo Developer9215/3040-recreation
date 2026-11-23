@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from './lib/socket.js';
+import { useWakeLock } from './lib/audio.js';
 import InAppBanner from './components/InAppBanner.jsx';
 import Home from './pages/Home.jsx';
 import Detective from './pages/Detective.jsx';
@@ -16,8 +17,11 @@ import MiniTiming from './pages/MiniTiming.jsx';
 import MiniPoll from './pages/MiniPoll.jsx';
 import Scores from './pages/Scores.jsx';
 import Draw from './pages/Draw.jsx';
-import Admin from './pages/Admin.jsx';
-import Board from './pages/Board.jsx';
+
+// 진행자 화면과 공용 보드는 참가자 폰에 필요 없으므로 열 때만 따로 받는다 (참가자 첫 로딩을 가볍게).
+const Admin = lazy(() => import('./pages/Admin.jsx'));
+const Board = lazy(() => import('./pages/Board.jsx'));
+const loading = <p className="p-4 text-slate-400">불러오는 중…</p>;
 
 // 진행자 화면 주소. 참가자 화면 어디에도 링크하지 않으며, .env의 VITE_ADMIN_PATH로 바꿀 수 있다.
 const ADMIN_PATH = import.meta.env.VITE_ADMIN_PATH || '/mc-3040';
@@ -40,9 +44,17 @@ export default function App() {
   const connected = useStore('connected');
   const { pathname } = useLocation();
   useScreenSync();
+  // 진행자·보드·참가자 모든 화면에서 페이지가 열려 있는 동안 화면이 꺼지지 않게 한다.
+  useWakeLock(true);
 
   // 공용 보드(태블릿)는 머리글 없이 화면 전체를 쓴다.
-  if (pathname === '/board') return <Board />;
+  if (pathname === '/board') {
+    return (
+      <Suspense fallback={loading}>
+        <Board />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -70,7 +82,14 @@ export default function App() {
         <Route path="/mini/poll" element={<MiniPoll />} />
         <Route path="/draw" element={<Draw />} />
         <Route path="/scores" element={<Scores />} />
-        <Route path={ADMIN_PATH} element={<Admin />} />
+        <Route
+          path={ADMIN_PATH}
+          element={
+            <Suspense fallback={loading}>
+              <Admin />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Home />} />
       </Routes>
     </div>

@@ -7,7 +7,7 @@ services:
     region: singapore # 한국에서 가장 가까운 지역
     buildCommand: npm ci && npm run build
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
         value: "22"

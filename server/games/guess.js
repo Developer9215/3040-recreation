@@ -1,6 +1,9 @@
 // 양세찬 게임: 다른 사람이 정해 준 '내 제시어'를 나만 모른다. 질문으로 추리해서 폰에 답을 입력해 맞힌다.
 // - 출제자 배정: 참가자마다 다른 참가자 한 명이 랜덤으로 제시어를 정해 준다. 팀전이면 다른 팀 사람이 정한다.
-// - 개인전: 맞힌 순서대로 순위. 팀전: 제한 시간 안에 제시어를 맞힌 팀원 비율로 승패(같으면 그 비율에 먼저 도달한 팀).
+// - 점수: 내 제시어를 맞히면 +1, 내가 정해 준 제시어를 그 사람이 맞히면 나도 +1 (너무 어려운 제시어를 내지 않도록).
+//   진행자가 [인정 취소]를 하면 두 점수가 함께 빠지도록, 점수는 따로 쌓지 않고 맞힘 여부와 출제자로 매번 계산한다.
+//   출제자가 이번 판에서 빠져 진행자가 대신 정한 제시어는 출제 점수가 없다. 진행자가 오타만 고친 경우는 원래 출제자 점수로 둔다.
+// - 개인전: 점수 순(같으면 먼저 맞힌 사람). 팀전: 제한 시간 안에 팀원들이 얻은 점수 합(같으면 그 점수에 먼저 도달한 팀).
 // - 정답 판정: 입력한 답을 자동 채점(띄어쓰기·대소문자 무시)하고, 비슷한 답은 진행자가 [정답 인정]한다.
 // 본인의 제시어는 맞히거나 게임이 끝나기 전까지 본인 기기로 절대 보내지 않는다.
 import { assignRanks } from '../util.js';
@@ -54,32 +57,56 @@ export function createGuess(ctx) {
   // { id, no, teamKey, teamName, writer, word, solvedAt, solvedBy, attempts, lastGuess }
   let players = [];
   let endTimer = null;
+  let applied = false; // 이번 판 점수를 점수판에 반영했는지
 
   const byNo = (no) => players.find((p) => p.no === no);
   const nameOnly = (id) => ctx.profileOf(id).name || '이름 없음';
   const allSolved = () => players.length > 0 && players.every((p) => p.solvedAt);
 
-  // 개인전 순위: 맞힌 순서
-  const soloRanks = () => {
-    const solved = players.filter((p) => p.solvedAt).sort((a, b) => a.solvedAt - b.solvedAt);
-    return new Map(solved.map((p, i) => [p.id, i + 1]));
+  /**
+   * 점수 계산. 반환: Map(id → { points, lastAt }). lastAt은 마지막으로 점수를 얻은 시각.
+   * 맞힌 사람 +1, 그 제시어의 출제자(이번 판 참가자일 때) +1.
+   */
+  const pointsMap = () => {
+    const map = new Map(players.map((p) => [p.id, { points: 0, lastAt: 0 }]));
+    const give = (id, at) => {
+      const e = map.get(id);
+      if (!e) return;
+      e.points += 1;
+      e.lastAt = Math.max(e.lastAt, at);
+    };
+    for (const p of players) {
+      if (!p.solvedAt) continue;
+      give(p.id, p.solvedAt);
+      if (p.writer) give(p.writer, p.solvedAt);
+    }
+    return map;
   };
 
-  // 팀전 순위: 맞힌 비율 → 그 비율에 먼저 도달한 팀(마지막으로 맞힌 시각이 이른 팀)
-  const teamStandings = () => {
+  // 개인전 순위: 점수 → 먼저 맞힌 사람. 0점이면 순위 없음
+  const soloRanks = (pts) => {
+    const list = players
+      .filter((p) => pts.get(p.id).points > 0)
+      .map((p) => ({ id: p.id, points: pts.get(p.id).points, at: p.solvedAt ?? Infinity }))
+      .sort((a, b) => b.points - a.points || a.at - b.at);
+    return new Map(assignRanks(list, (e) => `${e.points}|${e.at}`).map((e) => [e.id, e.rank]));
+  };
+
+  // 팀전 순위: 팀원 점수 합 → 그 점수에 먼저 도달한 팀(마지막으로 점수를 얻은 시각이 이른 팀)
+  const teamStandings = (pts) => {
     const groups = new Map();
     for (const p of players) {
-      if (!groups.has(p.teamKey)) groups.set(p.teamKey, { name: p.teamName, isTeam: p.teamKey.startsWith('t:'), members: 0, solved: 0, lastAt: 0, key: p.teamKey });
+      if (!groups.has(p.teamKey)) groups.set(p.teamKey, { name: p.teamName, isTeam: p.teamKey.startsWith('t:'), members: 0, solved: 0, points: 0, lastAt: 0, key: p.teamKey });
       const g = groups.get(p.teamKey);
+      const e = pts.get(p.id);
       g.members += 1;
-      if (p.solvedAt) {
-        g.solved += 1;
-        g.lastAt = Math.max(g.lastAt, p.solvedAt);
-      }
+      g.points += e.points;
+      g.lastAt = Math.max(g.lastAt, e.lastAt);
+      if (p.solvedAt) g.solved += 1;
     }
-    const list = [...groups.values()].map((g) => ({ ...g, ratio: g.solved / g.members }));
-    list.sort((a, b) => b.ratio - a.ratio || (a.solved && b.solved ? a.lastAt - b.lastAt : 0) || a.name.localeCompare(b.name, 'ko'));
-    return assignRanks(list, (g) => `${g.ratio}|${g.solved ? g.lastAt : ''}`);
+    const list = [...groups.values()];
+    list.sort((a, b) => b.points - a.points || (a.points ? a.lastAt - b.lastAt : 0) || a.name.localeCompare(b.name, 'ko'));
+    return assignRanks(list, (g) => `${g.points}|${g.points ? g.lastAt : ''}`);
   };
 
   const end = () => {
@@ -109,7 +136,9 @@ export function createGuess(ctx) {
       const { status } = state;
       const me = players.find((p) => p.id === clientId) ?? null;
       const ended = status === 'ended';
-      const ranks = soloRanks();
+      const pts = pointsMap();
+      const ranks = soloRanks(pts);
+      const teams = state.mode === 'team' && players.length ? teamStandings(pts) : null;
       // 공용 보드는 본인도 볼 수 있으므로 진행 중에는 제시어를 띄우지 않는다.
       const showWords = ended || (status === 'playing' && !socket.data.isBoard);
 
@@ -129,19 +158,25 @@ export function createGuess(ctx) {
           word: showWords && (p.id !== clientId || p.solvedAt || ended) ? p.word : null,
           solved: !!p.solvedAt,
           rank: ranks.get(p.id) ?? null,
+          points: pts.get(p.id).points,
           connected: ctx.isConnected(p.id),
         })),
         me: me && {
           no: me.no,
           solved: !!me.solvedAt,
           rank: ranks.get(me.id) ?? null,
+          points: pts.get(me.id).points,
+          // 내가 정해 준 제시어 중 맞힌 수 / 전체
+          writeSolved: players.filter((p) => p.writer === clientId && p.solvedAt).length,
+          writeTotal: players.filter((p) => p.writer === clientId).length,
           attempts: me.attempts,
           word: me.solvedAt || ended ? me.word : null,
           writer: me.writer ? nameOnly(me.writer) : null,
         },
         // 내가 정해 줘야 하는 제시어
         myWrites: players.filter((p) => p.writer === clientId).map((p) => ({ no: p.no, name: nameOnly(p.id), word: p.word })),
-        teams: state.mode === 'team' && players.length ? teamStandings().map(({ key, lastAt, ...t }) => t) : null,
+        teams: teams && teams.map(({ key, lastAt, ...t }) => t),
+        applied,
       };
 
       if (isAdmin) {
@@ -161,10 +196,18 @@ export function createGuess(ctx) {
           solved: !!p.solvedAt,
           solvedBy: p.solvedBy,
           rank: ranks.get(p.id) ?? null,
+          points: pts.get(p.id).points,
           attempts: p.attempts,
           lastGuess: p.lastGuess,
           connected: ctx.isConnected(p.id),
         }));
+        // 점수판 반영용. 팀전은 팀 점수로(팀을 입력하지 않은 1인 팀은 제외), 개인전은 개인 점수로 준다.
+        view.result =
+          state.status !== 'ended'
+            ? []
+            : teams
+              ? teams.filter((g) => g.isTeam && g.points).map((g) => ({ kind: 'team', key: g.name, points: g.points }))
+              : players.filter((p) => pts.get(p.id).points).map((p) => ({ kind: 'player', key: p.id, points: pts.get(p.id).points }));
       }
       return view;
     },
@@ -233,6 +276,7 @@ export function createGuess(ctx) {
           attempts: 0,
           lastGuess: '',
         }));
+        applied = false;
         Object.assign(state, { round: state.round + 1, status: 'writing', mode, minutes: mode === 'team' ? minutes : state.minutes, startedAt: null, endAt: null });
         ack?.({ ok: true });
         ctx.broadcast(game);
@@ -293,6 +337,13 @@ export function createGuess(ctx) {
         if (state.status === 'playing') end();
       });
 
+      // 점수판에 반영했다는 표시 (점수 추가는 진행자 화면이 score:add로 보낸다)
+      ctx.onAdmin(socket, 'guess:applied', () => {
+        if (state.status !== 'ended') return;
+        applied = true;
+        ctx.broadcast(game);
+      });
+
       // 참가자 제외. 대기 중이면 신청 취소, 진행 중이면 이번 판에서 뺀다(그 사람이 맡았던 출제는 진행자가 대신 정함).
       ctx.onAdmin(socket, 'guess:remove', (id) => {
         if (state.status === 'idle') {
@@ -315,6 +366,7 @@ export function createGuess(ctx) {
         endTimer = null;
         players = [];
         joined.clear();
+        applied = false;
         Object.assign(state, { status: 'idle', startedAt: null, endAt: null });
         ctx.broadcast(game);
       });

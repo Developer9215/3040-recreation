@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { serverNow, socket, useStore } from '../lib/socket.js';
 import { seconds } from '../lib/screens.js';
-import { useWakeLock } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 import RankList, { Center } from '../components/RankList.jsx';
 
@@ -25,8 +24,6 @@ function TimingGame() {
   const [now, setNow] = useState(serverNow);
   const { status, target, startAt, me } = timing ?? {};
   const running = status === 'running';
-
-  useWakeLock(true);
 
   useEffect(() => {
     if (!running) return;

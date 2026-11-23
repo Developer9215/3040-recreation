@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { serverNow, useStore } from '../lib/socket.js';
 import { NameGate } from '../components/NameForm.jsx';
-import { Confetti } from '../components/MarbleRace.jsx';
+import Confetti from '../components/Confetti.jsx';
 import { Center } from '../components/RankList.jsx';
 
 export default function Draw() {

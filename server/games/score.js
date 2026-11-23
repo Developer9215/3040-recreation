@@ -39,6 +39,8 @@ export function createScore(ctx) {
     // 서버 재시작 대비 저장/복구
     snapshot: () => ({ players: [...playerScores], teams: [...teamScores], revealed, includeMembers, log, nextLogId }),
     restore(data) {
+      playerScores.clear();
+      teamScores.clear();
       for (const [id, score] of data.players ?? []) playerScores.set(id, score);
       for (const [name, score] of data.teams ?? []) teamScores.set(name, score);
       revealed = !!data.revealed;

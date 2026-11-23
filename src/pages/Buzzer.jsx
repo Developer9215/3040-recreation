@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { socket, useStore } from '../lib/socket.js';
-import { createSfx, useWakeLock } from '../lib/audio.js';
+import { createSfx } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 
 export default function Buzzer() {
@@ -20,8 +20,6 @@ function BuzzerGame() {
   const [unlocked, setUnlocked] = useState(false);
   const sfx = useRef(null);
   if (!sfx.current) sfx.current = createSfx('/sounds/victory.mp3');
-
-  useWakeLock(unlocked);
 
   // 서버가 1등으로 판정한 기기에서만 효과음 재생
   useEffect(() => {
