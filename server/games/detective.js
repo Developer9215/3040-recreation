@@ -135,6 +135,7 @@ export function createDetective(ctx, { tracksDir }) {
 
       socket.on('detective:seat', (seat, ack) => {
         if (seat !== null && !seatNumbers().includes(seat)) return ack?.({ ok: false, error: '없는 자리입니다.' });
+        if (seat !== null && !ctx.canPlay(clientId)) return ack?.({ ok: false, error: '이번 게임 참가 팀이 아닙니다. 응원해 주세요!' });
         const occupant = seat && seats.get(seat);
         if (occupant && occupant.clientId !== clientId && ctx.isConnected(occupant.clientId)) {
           return ack?.({ ok: false, error: `${seat}번 자리는 이미 다른 사람이 선택했습니다.` });

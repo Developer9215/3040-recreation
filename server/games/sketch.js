@@ -1,8 +1,9 @@
 // 그림 맞히기: 한 명이 폰에 제시어를 그리면 공용 보드와 모든 폰에 실시간으로 그려지고, 나머지는 폰에 답을 입력해 맞힌다.
 // - 차례: 참가자가 돌아가며 그린다(팀전이면 팀이 번갈아 가며). 그리는 사람은 제시어 후보 3개 중 하나를 고르거나 직접 입력한다.
 // - 정답: 띄어쓰기·대소문자를 무시하고 자동 채점, 비슷한 답은 진행자가 [정답 인정]. 가장 먼저 맞힌 사람이 나오면 그 차례가 끝난다.
-// - 점수: 개인전은 맞힌 사람 +1, 그린 사람 +1. 팀전은 그린 사람의 팀원만 맞힐 수 있고 맞히면 그 팀 +1.
-// - 힌트: 제한 시간의 절반이 지나면 글자 수, 3/4이 지나면 초성을 보여 준다.
+// - 게임 점수: 개인전은 맞힌 사람 +10, 그린 사람 +5. 팀전은 그린 사람의 팀원만 맞힐 수 있고 맞히면 그 팀 +10.
+//   이 점수로 순위를 정하고, 점수판 점수는 결과를 보고 진행자가 빠른 점수로 직접 준다.
+// - 힌트: 처음에는 없고, 제한 시간의 1/4이 지나면 글자 수, 3/4이 지나면 초성을 보여 준다.
 // 제시어는 그리는 사람과 진행자에게만 보내고, 차례가 끝나기 전까지 다른 기기(공용 보드 포함)로 보내지 않는다.
 // 그림 선은 상태(view)와 따로 sketch:draw 이벤트로 바로 전달하고, 화면을 새로 연 기기는 sketch:sync로 전체를 받는다.
 import { readFileSync } from 'node:fs';
@@ -12,6 +13,8 @@ const MIN_PLAYERS = 2;
 const MAX_WORD = 20;
 const SECONDS = [60, 90, 120];
 const CHOICES = 3;
+const SOLVE_POINTS = 10; // 맞힌 사람(팀전은 그 팀) 게임 점수
+const DRAW_POINTS = 5; // 개인전에서 그린 사람 게임 점수
 const MAX_FEED = 30;
 const MAX_STROKES = 3000;
 const MAX_POINTS = 60000; // 한 차례 전체 좌표 수 상한
@@ -45,6 +48,20 @@ export function loadWords(file) {
     return [...new Set(words)];
   } catch (err) {
     if (err.code !== 'ENOENT') console.error('그림 제시어 파일을 읽지 못했습니다:', err.message);
+    return [];
+  }
+}
+
+/** 제시어 분야: '# 동물'처럼 띄어쓰기 없는 짧은 # 줄. (설명용 # 줄은 띄어쓰기가 있어 빠진다) 규칙 설명에 보여 준다. */
+export function loadCategories(file) {
+  try {
+    const names = readFileSync(file, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^#\s*\S{1,10}$/.test(line))
+      .map((line) => line.replace(/^#\s*/, ''));
+    return [...new Set(names)];
+  } catch {
     return [];
   }
 }
@@ -88,7 +105,6 @@ export function createSketch(ctx, { wordsFile }) {
   let turnIndex = -1;
   let turn = null; // { no, drawer, choices, word, startAt, endAt, hint, solver, solvedBy, strokes, points, endedBy }
   let feed = []; // { id, name, text, correct }
-  let applied = false; // 점수판 반영 여부
   const used = new Set(); // 이번 서버 실행에서 나온 제시어 (가능하면 반복하지 않음)
   const lastGuessAt = new Map();
   let timers = [];
@@ -109,14 +125,17 @@ export function createSketch(ctx, { wordsFile }) {
     return !isTeam() || p.teamKey === playerOf(turn.drawer)?.teamKey;
   };
 
+  // 후보로 보여 준 단어는 고르지 않았어도 그 사람이 이미 본 단어이므로 모두 '나온 단어'로 친다.
+  // 나오지 않은 단어를 다 쓸 때까지는 다시 나오지 않고, 다 쓰면 처음부터 다시 돈다.
   const pickChoices = () => {
     const words = loadWords(wordsFile);
-    let fresh = words.filter((w) => !used.has(w));
-    if (fresh.length < CHOICES) {
-      for (const w of words) used.delete(w); // 다 썼으면 처음부터 다시
-      fresh = words;
+    const picked = shuffle(words.filter((w) => !used.has(w))).slice(0, CHOICES);
+    if (picked.length < CHOICES) {
+      used.clear(); // 남은 단어를 먼저 쓰고, 모자라는 만큼만 새로 한 바퀴에서 채운다
+      picked.push(...shuffle(words.filter((w) => !picked.includes(w))).slice(0, CHOICES - picked.length));
     }
-    return shuffle(fresh).slice(0, CHOICES);
+    for (const w of picked) used.add(w);
+    return picked;
   };
 
   const standings = () => {
@@ -173,7 +192,7 @@ export function createSketch(ctx, { wordsFile }) {
       turn.hint = level;
       ctx.broadcast(game);
     };
-    at(turn.startAt + total * 0.5, hint(1));
+    at(turn.startAt + total * 0.25, hint(1));
     at(turn.startAt + total * 0.75, hint(2));
     at(turn.endAt, () => endTurn('timeout'));
   };
@@ -196,11 +215,11 @@ export function createSketch(ctx, { wordsFile }) {
     turn.solver = id;
     turn.solvedBy = by;
     const p = playerOf(id);
-    p.points += 1;
+    p.points += SOLVE_POINTS;
     p.solved += 1;
     if (!isTeam()) {
       const drawer = playerOf(turn.drawer);
-      if (drawer) drawer.points += 1;
+      if (drawer) drawer.points += DRAW_POINTS;
     }
     feed.push({ id, name: nameOnly(id), text: '', correct: true });
     endTurn('solved');
@@ -208,6 +227,10 @@ export function createSketch(ctx, { wordsFile }) {
 
   const game = {
     name: 'sketch',
+
+    onMatchChange() {
+      if (state.status === 'idle') for (const id of joined) if (!ctx.canPlay(id)) joined.delete(id);
+    },
 
     view(socket) {
       const { clientId, isAdmin, isBoard } = socket.data;
@@ -222,6 +245,7 @@ export function createSketch(ctx, { wordsFile }) {
         total: players.length,
         totalTurns: order.length,
         words: isAdmin ? loadWords(wordsFile).length : undefined,
+        categories: loadCategories(wordsFile), // 규칙 설명용 제시어 분야
         turn: turn && {
           no: turn.no,
           drawer: nameOnly(turn.drawer),
@@ -229,7 +253,6 @@ export function createSketch(ctx, { wordsFile }) {
           drawerConnected: ctx.isConnected(turn.drawer),
           startAt: turn.startAt,
           endAt: turn.endAt,
-          length: turn.word ? [...turn.word].length : 0,
           hint: drawing && turn.hint ? hintOf(turn.word, turn.hint) : null,
           // 제시어: 그리는 사람·진행자는 항상, 나머지는 차례가 끝난 뒤에만 (공용 보드 포함)
           word: amDrawer || isAdmin || shown ? turn.word : null,
@@ -247,7 +270,6 @@ export function createSketch(ctx, { wordsFile }) {
           canGuess: canGuess(clientId),
           team: isTeam() && me.teamKey.startsWith('t:') ? me.teamName : '',
         },
-        applied,
         board: !!isBoard,
       };
 
@@ -263,10 +285,6 @@ export function createSketch(ctx, { wordsFile }) {
         }));
         // 진행자 화면: 틀린 답에 [정답 인정]을 누를 수 있도록 id를 함께 보낸다
         view.feed = feed.slice(-MAX_FEED).map((f) => ({ ...f, canAccept: !f.correct && canGuess(f.id) }));
-        // 점수판 반영용: 개인 id별 / 팀 이름별 점수
-        view.result = isTeam()
-          ? standings().filter((g) => g.isTeam && g.points).map((g) => ({ kind: 'team', key: g.name, points: g.points }))
-          : players.filter((p) => p.points).map((p) => ({ kind: 'player', key: p.id, points: p.points }));
       }
       return view;
     },
@@ -275,7 +293,7 @@ export function createSketch(ctx, { wordsFile }) {
       const { clientId } = socket.data;
 
       socket.on('sketch:join', () => {
-        if (state.status !== 'idle' || joined.has(clientId) || !ctx.profileOf(clientId).name) return;
+        if (state.status !== 'idle' || joined.has(clientId) || !ctx.profileOf(clientId).name || !ctx.canPlay(clientId)) return;
         joined.add(clientId);
         ctx.broadcast(game);
       });
@@ -360,7 +378,7 @@ export function createSketch(ctx, { wordsFile }) {
         const perPerson = Number(input?.perPerson);
         if (!SECONDS.includes(seconds)) return ack?.({ ok: false, error: '제한 시간을 골라 주세요.' });
         if (![1, 2].includes(perPerson)) return ack?.({ ok: false, error: '한 사람이 그리는 횟수를 골라 주세요.' });
-        const list = [...joined].map((id) => {
+        const list = [...joined].filter(ctx.canPlay).map((id) => {
           const team = ctx.profileOf(id).team;
           return mode === 'team' && team ? { id, teamKey: `t:${team}`, teamName: team } : { id, teamKey: `p:${id}`, teamName: nameOnly(id) };
         });
@@ -376,7 +394,6 @@ export function createSketch(ctx, { wordsFile }) {
         const drawers = mode === 'team' ? players.filter((p) => players.some((q) => q !== p && q.teamKey === p.teamKey)) : players;
         order = drawOrder(drawers, perPerson);
         Object.assign(state, { round: state.round + 1, mode, seconds, perPerson });
-        applied = false;
         ack?.({ ok: true });
         startTurn(0);
       });
@@ -415,12 +432,6 @@ export function createSketch(ctx, { wordsFile }) {
         if (['choosing', 'drawing', 'reveal'].includes(state.status)) finish();
       });
 
-      // 점수판에 반영했다는 표시 (점수 추가는 진행자 화면이 score:add로 보낸다)
-      ctx.onAdmin(socket, 'sketch:applied', () => {
-        if (state.status !== 'ended') return;
-        applied = true;
-        ctx.broadcast(game);
-      });
 
       // 참가자 제외. 대기 중이면 신청 취소, 진행 중이면 이번 판에서 뺀다(그리는 중이면 그 차례를 끝낸다).
       ctx.onAdmin(socket, 'sketch:remove', (id) => {

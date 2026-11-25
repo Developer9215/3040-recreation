@@ -54,6 +54,15 @@ const ctx = {
     return team ? `${name} (${team})` : name;
   },
   isConnected: (clientId) => io.sockets.adapter.rooms.has(`client:${clientId}`),
+  // 참가 팀 제한: 진행자가 고른 팀(nav.js가 관리)만 게임에 참가한다. null이면 모두 참가.
+  // 팀이 많을 때 2팀씩 나눠 진행하는 등에 쓴다. 투표·경품 추첨·점수판에는 적용하지 않는다.
+  matchTeams: null,
+  canPlay: (clientId) => !ctx.matchTeams || ctx.matchTeams.includes(ctx.profileOf(clientId).team),
+  // 참가 팀이 바뀌면 대기 중인 참가 신청에서 대상이 아닌 사람을 빼고 모두에게 알린다.
+  matchChanged: () => {
+    games.forEach((game) => game.onMatchChange?.());
+    ctx.broadcastAll();
+  },
   toClient: (clientId) => io.to(`client:${clientId}`),
   // 관리자 전용 이벤트 등록
   onAdmin: (socket, event, handler) =>
@@ -68,6 +77,7 @@ const ctx = {
     save();
   },
   broadcastAll: () => games.forEach(ctx.broadcast),
+  gameByName: (name) => games.find((g) => g.name === name),
 };
 
 const games = [

@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { serverNow, socket, useStore } from '../../lib/socket.js';
 import RankList from '../../components/RankList.jsx';
+import ScoreHint from './ScoreHint.jsx';
 
 const MODES = [
   { id: 'solo', label: '개인전', desc: '점수 순으로 순위를 매기고, 같으면 먼저 맞힌 사람이 앞섭니다. 모두 맞히거나 [종료]를 누르면 끝납니다.' },
   { id: 'team', label: '팀전', desc: '제한 시간 안에 팀원들이 얻은 점수 합으로 승패를 정합니다. 같으면 그 점수에 먼저 도달한 팀이 이깁니다.' },
 ];
-const SCORE_RULE = '맞힌 사람 +1점, 그 제시어를 정해 준 사람도 +1점. [인정 취소]하면 두 점수가 함께 빠집니다.';
+const scoreRule = (mode) =>
+  `게임 점수: 맞힌 사람 +10점, 그 제시어를 정해 준 사람도 +5점. [인정 취소]하면 두 점수가 함께 빠집니다.` +
+  (mode === 'team' ? ' (팀전은 출제자가 상대 팀이라, 맞힌 팀 +10 · 출제한 팀 +5)' : '');
 const MINUTE_PRESETS = [3, 5, 7, 10];
 const STATUS = { idle: '참가 대기 중', writing: '🖊 제시어 정하는 중', playing: '🟢 진행 중', ended: '⏹ 종료 — 결과 공개됨' };
 
@@ -47,7 +50,7 @@ export default function GuessAdmin() {
               ))}
             </div>
             <p className="text-sm text-slate-400">{MODES.find((m) => m.id === mode).desc}</p>
-            <p className="text-sm text-amber-200">🏅 {SCORE_RULE}</p>
+            <p className="text-sm text-amber-200">🏅 {scoreRule(mode)}</p>
             {mode === 'team' && (
               <>
                 <h2 className="font-bold">제한 시간(분)</h2>
@@ -119,7 +122,7 @@ export default function GuessAdmin() {
       {game.status === 'ended' && (
         <>
           <Results game={game} />
-          <ApplyScores game={game} />
+          <ScoreHint />
           <PlayerTable game={game} />
         </>
       )}
@@ -300,25 +303,3 @@ const soloRows = (players, final) =>
       highlight: final && p.rank === 1,
       dim: !p.points,
     }));
-
-/** 이번 판 점수를 점수판에 더하기 */
-function ApplyScores({ game }) {
-  const rows = game.result ?? [];
-  const team = game.mode === 'team';
-  const apply = () => {
-    if (!window.confirm('이번 판 점수를 점수판에 더할까요?')) return;
-    for (const r of rows) socket.emit('score:add', r.kind, r.key, r.points, '양세찬 게임');
-    socket.emit('guess:applied');
-  };
-  return (
-    <>
-      <button className="btn-primary py-4" disabled={game.applied || rows.length === 0} onClick={apply}>
-        {game.applied ? '✓ 점수판에 반영함' : `🏅 점수판에 더하기 (${team ? '팀 점수' : '개인 점수'})`}
-      </button>
-      <p className="text-center text-xs text-slate-400">
-        {SCORE_RULE}
-        {team && ' 팀을 입력하지 않아 1인 팀으로 참가한 사람의 점수는 더하지 않습니다.'}
-      </p>
-    </>
-  );
-}

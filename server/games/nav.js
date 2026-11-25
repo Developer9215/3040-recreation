@@ -23,10 +23,12 @@ export function createNav(ctx) {
   // board: 공용 보드에 띄울 화면. null이면 참가자 화면을 따라간다(참가자도 지정이 없으면 QR 대기 화면).
   // rules: 공용 보드에 지금 화면의 규칙 설명을 크게 띄울지. 화면을 바꾸면 자동으로 닫는다.
   const state = { screen: null, seq: 0, board: null, rules: false };
+  const MAX_TEAMS = 20;
 
   const game = {
     name: 'nav',
-    view: () => state,
+    // teams: 참가 팀(null이면 모두), eligible: 이 기기가 지금 게임 참가 대상인지
+    view: (socket) => ({ ...state, teams: ctx.matchTeams, eligible: ctx.canPlay(socket.data.clientId) }),
     attach(socket) {
       ctx.onAdmin(socket, 'nav:go', (screen) => {
         if (screen !== null && !SCREENS.includes(screen)) return;
@@ -41,6 +43,14 @@ export function createNav(ctx) {
         if (screen !== state.board) state.rules = false;
         state.board = screen;
         ctx.broadcast(game);
+      });
+
+      // 참가 팀 정하기. teams: 팀 이름 배열(비우거나 null이면 모두 참가)
+      ctx.onAdmin(socket, 'nav:teams', (teams) => {
+        if (teams !== null && !Array.isArray(teams)) return;
+        const list = [...new Set((teams ?? []).filter((t) => typeof t === 'string' && t && t.length <= 20))].slice(0, MAX_TEAMS);
+        ctx.matchTeams = list.length ? list : null;
+        ctx.matchChanged();
       });
 
       ctx.onAdmin(socket, 'nav:rules', (on) => {

@@ -3,10 +3,11 @@ import { socket, useStore } from '../../lib/socket.js';
 import RankList from '../../components/RankList.jsx';
 import SketchCanvas from '../../components/SketchCanvas.jsx';
 import { useNow } from '../Sketch.jsx';
+import ScoreHint from './ScoreHint.jsx';
 
 const MODES = [
-  { id: 'solo', label: '개인전', desc: '그린 사람 말고 모두가 맞힙니다. 가장 먼저 맞힌 사람 +1점, 그린 사람도 +1점.' },
-  { id: 'team', label: '팀전', desc: '팀이 번갈아 그리고, 그린 사람의 팀원만 맞힐 수 있습니다. 맞히면 그 팀 +1점.' },
+  { id: 'solo', label: '개인전', desc: '그린 사람 말고 모두가 맞힙니다. 가장 먼저 맞힌 사람 +10점, 그린 사람도 +5점.' },
+  { id: 'team', label: '팀전', desc: '팀이 번갈아 그리고, 그린 사람의 팀원만 맞힐 수 있습니다. 맞히면 그 팀 +10점.' },
 ];
 const SECONDS = [60, 90, 120];
 const STATUS = {
@@ -48,7 +49,7 @@ export default function SketchAdmin() {
             <p className="text-sm text-slate-400">{MODES.find((m) => m.id === mode).desc}</p>
             <h2 className="font-bold">한 차례 제한 시간</h2>
             <Pick options={SECONDS.map((s) => [s, `${s}초`])} value={seconds} onChange={setSeconds} />
-            <p className="text-xs text-slate-400">시간의 절반이 지나면 글자 수, 3/4이 지나면 초성이 힌트로 나옵니다.</p>
+            <p className="text-xs text-slate-400">힌트는 처음에는 없고, 시간의 1/4이 지나면 글자 수, 3/4이 지나면 초성이 나옵니다.</p>
             <h2 className="font-bold">한 사람이 그리는 횟수</h2>
             <Pick options={[[1, '1번씩'], [2, '2번씩']]} value={perPerson} onChange={setPerPerson} />
             <p className="text-xs text-slate-400">
@@ -225,23 +226,12 @@ function Standings({ game, live }) {
   );
 }
 
-/** 결과 + 점수판 반영 */
+/** 결과 + 점수 주기 안내 */
 function EndedPanel({ game }) {
-  const rows = game.result ?? [];
-  const apply = () => {
-    if (!window.confirm('이번 판 점수를 점수판에 더할까요?')) return;
-    for (const r of rows) socket.emit('score:add', r.kind, r.key, r.points, '그림 맞히기');
-    socket.emit('sketch:applied');
-  };
   return (
     <>
       <Standings game={game} />
-      <button className="btn-primary py-4" disabled={game.applied || rows.length === 0} onClick={apply}>
-        {game.applied
-          ? '✓ 점수판에 반영함'
-          : `🏅 점수판에 더하기 (${game.mode === 'team' ? '팀 점수' : '개인 점수'})`}
-      </button>
-      {game.mode === 'team' && <p className="text-center text-xs text-slate-400">팀을 입력하지 않아 1인 팀으로 참가한 사람의 점수는 더하지 않습니다.</p>}
+      <ScoreHint />
     </>
   );
 }

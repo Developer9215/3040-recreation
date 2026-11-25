@@ -42,6 +42,7 @@ export function createBingo(ctx) {
       if (!RANGES.includes(state.max)) state.max = 25;
     },
 
+
     view(socket) {
       const { clientId } = socket.data;
       const called = new Set(state.called);
@@ -74,6 +75,7 @@ export function createBingo(ctx) {
       // 빙고판 확정. 한 번 확정하면 게임이 끝날 때까지 바꿀 수 없다.
       socket.on('bingo:board', (board, gameId, ack) => {
         if (gameId !== state.gameId) return ack?.({ ok: false, error: '새 게임이 시작되었습니다. 다시 만들어 주세요.' });
+        if (!ctx.canPlay(clientId)) return ack?.({ ok: false, error: '이번 게임 참가 팀이 아닙니다. 응원해 주세요!' });
         if (!isValidBoard(board, state.max)) return ack?.({ ok: false, error: '빙고판이 올바르지 않습니다.' });
         if (!boards.has(clientId)) boards.set(clientId, board);
         ack?.({ ok: true });
@@ -82,7 +84,7 @@ export function createBingo(ctx) {
 
       socket.on('bingo:shout', (ack) => {
         const board = boards.get(clientId);
-        if (!board || shouts.some((s) => s.clientId === clientId)) return ack?.({ ok: false });
+        if (!board || shouts.some((s) => s.clientId === clientId) || !ctx.canPlay(clientId)) return ack?.({ ok: false });
         if (countLines(board, new Set(state.called)) < state.target) return ack?.({ ok: false });
         shouts.push({ clientId, at: Date.now() });
         ack?.({ ok: true });

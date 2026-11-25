@@ -29,6 +29,7 @@ export function createTiming(ctx) {
   const game = {
     name: 'timing',
 
+
     view(socket) {
       const { clientId } = socket.data;
       const ended = state.status === 'ended';
@@ -51,7 +52,7 @@ export function createTiming(ctx) {
       // ms: 기기에서 잰 경과 시간(보정된 서버 시계 기준). 서버 도착 시각과 크게 다르면 서버 값을 쓴다.
       socket.on('timing:press', (ms) => {
         const serverMs = Date.now() - state.startAt;
-        if (state.status !== 'running' || serverMs < 0 || records.has(clientId)) return;
+        if (state.status !== 'running' || serverMs < 0 || records.has(clientId) || !ctx.canPlay(clientId)) return;
         const trusted = Number.isFinite(ms) && Math.abs(ms - serverMs) <= CLOCK_TOLERANCE_MS;
         records.set(clientId, Math.max(0, Math.round(trusted ? ms : serverMs)));
         ctx.broadcast(game);

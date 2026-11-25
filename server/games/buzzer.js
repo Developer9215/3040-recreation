@@ -30,7 +30,7 @@ export function createBuzzer(ctx) {
       const { clientId } = socket.data;
 
       socket.on('buzzer:press', () => {
-        if (state.status !== 'ready') return;
+        if (state.status !== 'ready' || !ctx.canPlay(clientId)) return;
         if (presses.some((p) => p.clientId === clientId)) return;
         presses.push({ clientId, at: Date.now() });
         if (presses.length === 1) {

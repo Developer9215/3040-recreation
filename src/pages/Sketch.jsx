@@ -153,8 +153,8 @@ function Turn({ game }) {
             제시어 <span className="font-black text-amber-300">{turn.word}</span>
           </span>
         ) : drawing ? (
-          <span className={`min-w-0 truncate font-mono text-xl font-black text-amber-300 ${turn.hint ? 'tracking-widest' : ''}`}>
-            {turn.hint ?? `${turn.length}글자`}
+          <span className={`min-w-0 truncate font-mono font-black text-amber-300 ${turn.hint ? 'text-xl tracking-widest' : 'text-base text-slate-400'}`}>
+            {turn.hint ?? '힌트는 잠시 후에'}
           </span>
         ) : (
           <span className="min-w-0 truncate text-xl">

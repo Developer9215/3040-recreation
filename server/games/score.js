@@ -3,6 +3,7 @@
 // 진행자가 합산을 끄면 팀에 직접 준 점수만으로 순위를 매긴다.
 // 진행자가 [최종 팀 점수 공개]를 누르기 전에는 참가자에게 최종 합계를 보여 주지 않는다.
 // 점수가 바뀔 때마다 기록(누구에게 몇 점, 어느 게임에서)을 남기고, 진행자는 기록에서 하나씩 되돌릴 수 있다.
+// 점수는 게임이 자동으로 주지 않는다. 진행자가 게임 결과를 보고 빠른 점수(10점 단위)로 직접 준다.
 import { assignRanks } from '../util.js';
 
 const MAX_SCORE = 100000;
@@ -97,12 +98,7 @@ export function createScore(ctx) {
     attach(socket) {
       // note: 어느 게임·이유로 준 점수인지 (기록용, 선택)
       ctx.onAdmin(socket, 'score:add', (kind, key, delta, note) => {
-        const scores = target(kind, key);
-        const next = (scores?.get(key) ?? 0) + delta;
-        if (!scores || !isScore(delta) || !isScore(next) || delta === 0) return;
-        scores.set(key, next);
-        record(kind, key, delta, note);
-        ctx.broadcast(game);
+        if (add(kind, key, delta, note)) ctx.broadcast(game);
       });
 
       ctx.onAdmin(socket, 'score:set', (kind, key, value) => {
@@ -168,6 +164,16 @@ export function createScore(ctx) {
         ctx.broadcastAll();
       });
     },
+  };
+
+  /** 점수 하나 더하기 (기록 포함). 범위를 벗어나면 false */
+  const add = (kind, key, delta, note) => {
+    const scores = target(kind, key);
+    const next = (scores?.get(key) ?? 0) + delta;
+    if (!scores || !isScore(delta) || !isScore(next) || delta === 0) return false;
+    scores.set(key, next);
+    record(kind, key, delta, note);
+    return true;
   };
 
   return game;

@@ -7,8 +7,8 @@ import { SCREENS, seconds } from '../lib/screens.js';
 import MarbleRace from '../components/MarbleRace.jsx';
 import Confetti from '../components/Confetti.jsx';
 import SketchCanvas from '../components/SketchCanvas.jsx';
-import { RelayChain } from './Relay.jsx';
 import { RULES, RULE_STORES } from '../lib/rules.js';
+import { MATCH_SCREENS, matchLabel } from '../lib/match.js';
 
 const TITLES = {
   '/detective': '🕵️ 명탐정 게임: 진짜? 가짜!',
@@ -57,6 +57,9 @@ export default function Board() {
           {title}
           {showRules && <span className="ml-3 text-3xl text-sky-300">📖 게임 규칙</span>}
         </h1>
+        {nav?.teams && MATCH_SCREENS.includes(screen) && (
+          <span className="shrink-0 rounded-2xl bg-indigo-600 px-4 py-2 text-2xl font-black">⚔️ {matchLabel(nav.teams)}</span>
+        )}
         <FullscreenButton />
         <span className={`text-sm ${connected ? 'text-emerald-400' : 'text-rose-400'}`}>●</span>
         {Game && (
@@ -338,16 +341,16 @@ function GuessBoard() {
             rows={g.teams.map((t) => ({
               rank: t.rank,
               label: t.name,
-              value: `${t.solved}/${t.members}`,
+              value: `${t.points}점 · ${t.solved}/${t.members}`,
               highlight: ended && t.rank === 1,
             }))}
           />
         ) : (
           <BigRank
             rows={[...g.players]
-              .filter((p) => p.solved || ended)
+              .filter((p) => p.points || ended) // 출제 점수만 받은 사람도 순위에 나온다
               .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity))
-              .map((p) => ({ rank: p.rank, label: p.name, value: p.solved ? '맞힘' : '못 맞힘', highlight: ended && p.rank === 1, dim: !p.solved }))}
+              .map((p) => ({ rank: p.rank, label: p.name, value: `${p.points}점${p.solved ? ' · 맞힘' : ''}`, highlight: ended && p.rank === 1, dim: !p.points }))}
           />
         )}
       </div>
@@ -429,7 +432,11 @@ function SketchBoard() {
         {drawing && (
           <>
             <p className={`text-center font-mono text-7xl font-black ${left < 10000 ? 'text-rose-400' : ''}`}>{Math.ceil(left / 1000)}</p>
-            <p className={`text-center font-mono text-5xl font-black text-amber-300 ${turn.hint ? 'tracking-[0.3em]' : ''}`}>{turn.hint ?? `${turn.length}글자`}</p>
+            {turn.hint ? (
+              <p className="text-center font-mono text-5xl font-black tracking-[0.3em] text-amber-300">{turn.hint}</p>
+            ) : (
+              <p className="text-center text-2xl font-bold text-slate-400">힌트는 잠시 후에</p>
+            )}
           </>
         )}
         <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
@@ -485,8 +492,7 @@ function RelayBoard() {
           <p className="text-6xl font-black text-amber-300">
             🔗 {current.team} <span className="text-4xl text-slate-300">도전 중</span>
           </p>
-          <RelayChain order={current.order} step={current.step} size="lg" />
-          <p className="text-4xl font-bold">지금 {current.order[current.step]}번 차례</p>
+          <p className="text-4xl font-bold text-slate-300">순서대로 이어 말해 주세요! 진행자가 듣고 판정해요</p>
         </>
       )}
       {status === 'done' && (
@@ -494,7 +500,6 @@ function RelayBoard() {
           {winner ? (
             <>
               <p className="text-8xl font-black text-amber-300">🏆 {winner} 성공!</p>
-              {r.awarded !== null && <p className="mt-4 text-5xl font-black">+{r.awarded}점</p>}
             </>
           ) : (
             <p className="text-6xl font-black text-slate-300">이번 문제는 성공한 팀이 없어요</p>

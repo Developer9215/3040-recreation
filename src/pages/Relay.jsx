@@ -15,29 +15,6 @@ export default function Relay() {
   );
 }
 
-/** 말하는 순서 1 → … → n → … → 1. 지난 차례는 ✓, 지금 차례는 강조. size: 'sm' | 'lg' */
-export function RelayChain({ order, step, size = 'sm' }) {
-  const big = size === 'lg';
-  return (
-    <div className={`flex flex-wrap items-center justify-center ${big ? 'gap-3' : 'gap-1.5'}`}>
-      {order.map((n, i) => (
-        <span
-          key={i}
-          className={`flex items-center justify-center rounded-full font-black ${big ? 'h-24 w-24 text-5xl' : 'h-10 w-10 text-lg'} ${
-            i < step
-              ? 'bg-emerald-500 text-white'
-              : i === step
-                ? `bg-amber-400 text-slate-900 ring-amber-200 ${big ? 'scale-110 ring-8' : 'ring-4'}`
-                : 'bg-slate-700 text-slate-400'
-          }`}
-        >
-          {i < step ? '✓' : n}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function Game() {
   const relay = useStore('relay');
   const name = useStore('name');
@@ -96,7 +73,7 @@ function Game() {
         <Center>
           <p className="text-5xl">🔗</p>
           <p className="mt-4 text-xl font-bold">진행자가 문제를 내면 버저가 열려요</p>
-          <p className="mt-2 text-sm text-slate-400">팀원 수가 4명이면 1-2-3-4-3-2-1 순서로 이어 말하면 성공!</p>
+          <p className="mt-2 text-sm text-slate-400">팀 대표 한 명이 버저를 눌러 주세요. 팀원 수가 4명이면 1-2-3-4-3-2-1 순서로 이어 말하면 성공!</p>
         </Center>
       )}
 
@@ -119,8 +96,7 @@ function Game() {
         <section className={`flex flex-col gap-4 rounded-2xl p-5 text-center ${current.team === myTeam ? 'bg-emerald-700' : 'bg-slate-800'}`}>
           <p className="text-2xl font-black">{current.team === myTeam ? '🔥 우리 팀 차례!' : `${current.team} 도전 중`}</p>
           <p className="text-sm text-slate-200">{current.presser}님이 버저를 눌렀어요</p>
-          <RelayChain order={current.order} step={current.step} />
-          <p className="text-lg font-bold">지금 {current.order[current.step]}번 차례</p>
+          <p className="text-lg font-bold">{current.team === myTeam ? '순서대로 이어 말해 주세요!' : '진행자가 듣고 판정해요'}</p>
         </section>
       )}
 
@@ -130,7 +106,6 @@ function Game() {
             <>
               <p className="text-6xl">{winner === myTeam ? '🏆' : '👏'}</p>
               <p className="mt-4 text-3xl font-black">{winner === myTeam ? '우리 팀 성공!' : `${winner} 성공!`}</p>
-              {relay.awarded !== null && <p className="mt-2 text-lg font-bold">+{relay.awarded}점</p>}
             </>
           ) : (
             <>

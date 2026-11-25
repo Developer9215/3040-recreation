@@ -23,6 +23,8 @@ export function createReaction(ctx) {
   const game = {
     name: 'reaction',
 
+    // 점수판 반영용 결과 (실격 제외)
+
     view(socket) {
       const ended = state.status === 'ended';
       const list = ranking();
@@ -42,7 +44,7 @@ export function createReaction(ctx) {
 
       // ms: 기기에서 잰 반응 시간. 초록색으로 바뀌기 전에 누른 경우는 서버 상태로 판정한다.
       socket.on('reaction:press', (ms) => {
-        if (results.has(clientId)) return;
+        if (results.has(clientId) || !ctx.canPlay(clientId)) return;
         if (state.status === 'waiting') {
           results.set(clientId, { falseStart: true });
         } else if (state.status === 'go') {

@@ -59,6 +59,10 @@ export function createTap(ctx) {
 
   const game = {
     name: 'tap',
+    onMatchChange() {
+      if (state.status !== 'running') for (const id of counts.keys()) if (!ctx.canPlay(id)) counts.delete(id);
+    },
+
 
     view(socket) {
       const { clientId } = socket.data;
@@ -82,7 +86,7 @@ export function createTap(ctx) {
       const { clientId } = socket.data;
 
       socket.on('tap:join', () => {
-        if (counts.has(clientId)) return;
+        if (counts.has(clientId) || !ctx.canPlay(clientId)) return;
         counts.set(clientId, 0);
         ctx.broadcast(game);
       });
@@ -102,7 +106,10 @@ export function createTap(ctx) {
       ctx.onAdmin(socket, 'tap:start', (seconds, mode) => {
         if (state.status === 'running') return;
         if (!Number.isInteger(seconds) || seconds < 1 || seconds > MAX_DURATION) return;
-        for (const id of counts.keys()) counts.set(id, 0);
+        for (const id of counts.keys()) {
+          if (ctx.canPlay(id)) counts.set(id, 0);
+          else counts.delete(id);
+        }
         state.round += 1;
         state.status = 'running';
         state.mode = mode === 'team' ? 'team' : 'solo';

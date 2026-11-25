@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
 import { LogRow } from './QuickScore.jsx';
 
-const DELTAS = [-1, 1, 5, 10];
+const DELTAS = [-10, 10, 20, 50]; // 점수는 10점 단위
 
 export default function ScoreAdmin() {
   const score = useStore('score');

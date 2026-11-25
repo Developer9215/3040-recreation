@@ -1,6 +1,8 @@
 // 양세찬 게임: 다른 사람이 정해 준 '내 제시어'를 나만 모른다. 질문으로 추리해서 폰에 답을 입력해 맞힌다.
 // - 출제자 배정: 참가자마다 다른 참가자 한 명이 랜덤으로 제시어를 정해 준다. 팀전이면 다른 팀 사람이 정한다.
-// - 점수: 내 제시어를 맞히면 +1, 내가 정해 준 제시어를 그 사람이 맞히면 나도 +1 (너무 어려운 제시어를 내지 않도록).
+// - 게임 점수: 내 제시어를 맞히면 +10(팀전도 같음), 내가 정해 준 제시어를 그 사람이 맞히면 나도 +5 (너무 어려운 제시어를 내지 않도록).
+//   점수판 점수는 이 결과를 보고 진행자가 빠른 점수로 직접 준다.
+//   팀전은 출제자가 항상 상대 팀이지만, 맞힌 쪽(10)이 출제 점수(5)보다 커서 승부가 난다.
 //   진행자가 [인정 취소]를 하면 두 점수가 함께 빠지도록, 점수는 따로 쌓지 않고 맞힘 여부와 출제자로 매번 계산한다.
 //   출제자가 이번 판에서 빠져 진행자가 대신 정한 제시어는 출제 점수가 없다. 진행자가 오타만 고친 경우는 원래 출제자 점수로 둔다.
 // - 개인전: 점수 순(같으면 먼저 맞힌 사람). 팀전: 제한 시간 안에 팀원들이 얻은 점수 합(같으면 그 점수에 먼저 도달한 팀).
@@ -12,6 +14,8 @@ const MAX_WORD = 20;
 const MIN_PLAYERS = 2;
 const MIN_MINUTES = 1;
 const MAX_MINUTES = 30;
+const WRITE_POINTS = 5; // 출제자 점수
+const SOLVE_POINTS = 10; // 맞힌 사람 점수 (개인전·팀전 같음)
 const clean = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_WORD) : '');
 const answerKey = (v) => v.replace(/\s/g, '').toLowerCase();
 
@@ -57,7 +61,6 @@ export function createGuess(ctx) {
   // { id, no, teamKey, teamName, writer, word, solvedAt, solvedBy, attempts, lastGuess }
   let players = [];
   let endTimer = null;
-  let applied = false; // 이번 판 점수를 점수판에 반영했는지
 
   const byNo = (no) => players.find((p) => p.no === no);
   const nameOnly = (id) => ctx.profileOf(id).name || '이름 없음';
@@ -65,20 +68,20 @@ export function createGuess(ctx) {
 
   /**
    * 점수 계산. 반환: Map(id → { points, lastAt }). lastAt은 마지막으로 점수를 얻은 시각.
-   * 맞힌 사람 +1, 그 제시어의 출제자(이번 판 참가자일 때) +1.
+   * 맞힌 사람 +1(팀전 +2), 그 제시어의 출제자(이번 판 참가자일 때) +1.
    */
   const pointsMap = () => {
     const map = new Map(players.map((p) => [p.id, { points: 0, lastAt: 0 }]));
-    const give = (id, at) => {
+    const give = (id, at, points) => {
       const e = map.get(id);
       if (!e) return;
-      e.points += 1;
+      e.points += points;
       e.lastAt = Math.max(e.lastAt, at);
     };
     for (const p of players) {
       if (!p.solvedAt) continue;
-      give(p.id, p.solvedAt);
-      if (p.writer) give(p.writer, p.solvedAt);
+      give(p.id, p.solvedAt, SOLVE_POINTS);
+      if (p.writer) give(p.writer, p.solvedAt, WRITE_POINTS);
     }
     return map;
   };
@@ -131,6 +134,11 @@ export function createGuess(ctx) {
   const game = {
     name: 'guess',
 
+    // 참가 팀이 바뀌면 대기 중 신청에서 대상이 아닌 사람을 뺀다 (진행 중인 판은 그대로)
+    onMatchChange() {
+      if (state.status === 'idle') for (const id of joined) if (!ctx.canPlay(id)) joined.delete(id);
+    },
+
     view(socket) {
       const { clientId, isAdmin } = socket.data;
       const { status } = state;
@@ -176,7 +184,7 @@ export function createGuess(ctx) {
         // 내가 정해 줘야 하는 제시어
         myWrites: players.filter((p) => p.writer === clientId).map((p) => ({ no: p.no, name: nameOnly(p.id), word: p.word })),
         teams: teams && teams.map(({ key, lastAt, ...t }) => t),
-        applied,
+        pointRule: { solve: SOLVE_POINTS, write: WRITE_POINTS },
       };
 
       if (isAdmin) {
@@ -201,13 +209,6 @@ export function createGuess(ctx) {
           lastGuess: p.lastGuess,
           connected: ctx.isConnected(p.id),
         }));
-        // 점수판 반영용. 팀전은 팀 점수로(팀을 입력하지 않은 1인 팀은 제외), 개인전은 개인 점수로 준다.
-        view.result =
-          state.status !== 'ended'
-            ? []
-            : teams
-              ? teams.filter((g) => g.isTeam && g.points).map((g) => ({ kind: 'team', key: g.name, points: g.points }))
-              : players.filter((p) => pts.get(p.id).points).map((p) => ({ kind: 'player', key: p.id, points: pts.get(p.id).points }));
       }
       return view;
     },
@@ -217,7 +218,7 @@ export function createGuess(ctx) {
 
       // 대기 중 참가 신청 (화면을 열면 자동으로 보낸다)
       socket.on('guess:join', () => {
-        if (state.status !== 'idle' || joined.has(clientId) || !ctx.profileOf(clientId).name) return;
+        if (state.status !== 'idle' || joined.has(clientId) || !ctx.profileOf(clientId).name || !ctx.canPlay(clientId)) return;
         joined.add(clientId);
         ctx.broadcast(game);
       });
@@ -254,7 +255,7 @@ export function createGuess(ctx) {
         if (mode === 'team' && !(Number.isInteger(minutes) && minutes >= MIN_MINUTES && minutes <= MAX_MINUTES)) {
           return ack?.({ ok: false, error: `제한 시간은 ${MIN_MINUTES}~${MAX_MINUTES}분으로 정해 주세요.` });
         }
-        const list = [...joined].map((id) => {
+        const list = [...joined].filter(ctx.canPlay).map((id) => {
           const team = ctx.profileOf(id).team;
           return mode === 'team' && team
             ? { id, teamKey: `t:${team}`, teamName: team }
@@ -276,7 +277,6 @@ export function createGuess(ctx) {
           attempts: 0,
           lastGuess: '',
         }));
-        applied = false;
         Object.assign(state, { round: state.round + 1, status: 'writing', mode, minutes: mode === 'team' ? minutes : state.minutes, startedAt: null, endAt: null });
         ack?.({ ok: true });
         ctx.broadcast(game);
@@ -337,12 +337,6 @@ export function createGuess(ctx) {
         if (state.status === 'playing') end();
       });
 
-      // 점수판에 반영했다는 표시 (점수 추가는 진행자 화면이 score:add로 보낸다)
-      ctx.onAdmin(socket, 'guess:applied', () => {
-        if (state.status !== 'ended') return;
-        applied = true;
-        ctx.broadcast(game);
-      });
 
       // 참가자 제외. 대기 중이면 신청 취소, 진행 중이면 이번 판에서 뺀다(그 사람이 맡았던 출제는 진행자가 대신 정함).
       ctx.onAdmin(socket, 'guess:remove', (id) => {
@@ -366,7 +360,6 @@ export function createGuess(ctx) {
         endTimer = null;
         players = [];
         joined.clear();
-        applied = false;
         Object.assign(state, { status: 'idle', startedAt: null, endAt: null });
         ctx.broadcast(game);
       });

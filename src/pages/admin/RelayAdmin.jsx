@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
-import { RelayChain } from '../Relay.jsx';
+
 
 const STATUS = {
   idle: ['문제 대기 중', 'text-slate-400'],
@@ -8,7 +8,6 @@ const STATUS = {
   relay: ['🔗 도전 중', 'text-amber-300'],
   done: ['⏹ 이 문제 끝', 'text-slate-300'],
 };
-const POINT_PRESETS = [1, 2, 3, 5];
 
 export default function RelayAdmin() {
   const relay = useStore('relay');
@@ -61,33 +60,17 @@ function Live({ relay }) {
             <p className="text-2xl font-black text-amber-300">{current.team}</p>
             <p className="text-sm text-slate-400">버저: {current.presser}</p>
           </div>
-          <RelayChain order={current.order} step={current.step} />
-          <p className="text-center text-lg font-bold">
-            지금 {current.order[current.step]}번 차례 · {current.step}/{current.order.length}
-          </p>
+          <p className="text-center text-sm text-slate-300">팀원들이 이어 말하는 것을 듣고 판정해 주세요.</p>
           <div className="grid grid-cols-2 gap-3">
             <button className="btn bg-emerald-600 py-6 text-2xl" onClick={() => socket.emit('relay:ok')}>
-              ⭕ 정답
+              ⭕ 성공
             </button>
             <button className="btn bg-rose-600 py-6 text-2xl" onClick={() => socket.emit('relay:fail')}>
               ❌ 땡!
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <button className="rounded-lg bg-slate-700 px-3 py-2" disabled={current.step === 0} onClick={() => socket.emit('relay:back')}>
-              ↶ 한 칸 되돌리기
-            </button>
-            <span className="ml-auto text-slate-400">팀 인원</span>
-            <button className="rounded-lg bg-slate-700 px-3 py-2" onClick={() => socket.emit('relay:size', -1)}>
-              −
-            </button>
-            <span className="font-bold">{(current.order.length + 1) / 2}명</span>
-            <button className="rounded-lg bg-slate-700 px-3 py-2" onClick={() => socket.emit('relay:size', 1)}>
-              +
-            </button>
-          </div>
           <p className="text-xs text-slate-400">
-            팀 인원은 버저를 누른 순간 접속해 있던 팀원 수입니다. 실제 인원과 다르면 ± 로 맞춰 주세요. 실수로 누른 팀이면{' '}
+            실수로 누른 팀이면{' '}
             <button className="underline" onClick={() => socket.emit('relay:reopen')}>
               버저 다시 열기
             </button>
@@ -150,43 +133,15 @@ function Answers({ answer }) {
 }
 
 function Done({ relay }) {
-  const { winner, awarded } = relay;
-  const [points, setPoints] = useState(3);
+  const { winner } = relay;
   if (!winner) return <p className="rounded-xl bg-slate-900 p-4 text-center text-lg font-bold">성공한 팀 없이 끝났습니다.</p>;
-
-  const give = () => {
-    socket.emit('score:add', 'team', winner, points, '줄줄이 말해요');
-    socket.emit('relay:awarded', points);
-  };
-
   return (
     <>
       <p className="rounded-xl bg-emerald-700 p-4 text-center text-2xl font-black">🏆 {winner} 성공!</p>
-      {awarded !== null ? (
-        <p className="text-center font-bold text-emerald-300">✓ 점수판에 {winner} +{awarded}점 반영함</p>
-      ) : (
-        <>
-          <div className="flex items-center gap-2">
-            {POINT_PRESETS.map((n) => (
-              <button
-                key={n}
-                className={`btn flex-1 px-1 ${points === n ? 'bg-amber-400 text-slate-900' : 'bg-slate-700'}`}
-                onClick={() => setPoints(n)}
-              >
-                {n}점
-              </button>
-            ))}
-          </div>
-          <button className="btn-primary py-4 text-lg" onClick={give}>
-            🏅 {winner}에 +{points}점 주기
-          </button>
-        </>
-      )}
-      {awarded === null && (
-        <button className="text-sm text-slate-400 underline" onClick={() => socket.emit('relay:back')}>
-          ↶ 성공 취소 (마지막 정답 되돌리기)
-        </button>
-      )}
+      <p className="text-center text-sm text-amber-200">점수는 위 ⚡ 빠른 점수에서 {winner}을(를) 눌러 주세요.</p>
+      <button className="text-sm text-slate-400 underline" onClick={() => socket.emit('relay:back')}>
+        ↶ 성공 취소 (다시 도전 중으로)
+      </button>
     </>
   );
 }

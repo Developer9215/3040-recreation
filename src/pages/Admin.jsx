@@ -13,6 +13,7 @@ import ScoreAdmin from './admin/ScoreAdmin.jsx';
 import DrawAdmin from './admin/DrawAdmin.jsx';
 import QuickScore from './admin/QuickScore.jsx';
 import AutoBackup from './admin/AutoBackup.jsx';
+import MatchTeams from './admin/MatchTeams.jsx';
 
 const TABS = [
   { id: 'detective', label: '🕵️ 진짜?가짜!', Panel: DetectiveAdmin },
@@ -101,6 +102,7 @@ export default function Admin() {
       {/* 서버가 다시 켜지면(bootId가 바뀌면) 새로 만들어 복구 여부를 다시 판단한다 */}
       {server && <AutoBackup key={server.bootId} server={server} />}
       <ScreenSender />
+      <MatchTeams />
       {/* 어느 탭에서든 바로 점수를 줄 수 있게 위에 고정. 기록에는 지금 탭 이름이 남는다. */}
       <QuickScore note={label.replace(/^\S+\s/, '')} />
       <nav className="grid grid-cols-3 gap-2 sm:grid-cols-5">

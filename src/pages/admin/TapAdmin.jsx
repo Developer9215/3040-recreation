@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { serverNow, socket, useStore } from '../../lib/socket.js';
+import ScoreHint from './ScoreHint.jsx';
 import RankList from '../../components/RankList.jsx';
 
 const PRESETS = [5, 10, 20, 30];
@@ -112,6 +113,7 @@ export default function TapAdmin() {
           }))}
         />
       </section>
+      <ScoreHint show={tap.status === 'ended'} />
     </>
   );
 }

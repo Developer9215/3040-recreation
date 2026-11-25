@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { serverNow, socket, useStore } from '../../lib/socket.js';
+import ScoreHint from './ScoreHint.jsx';
 import { seconds } from '../../lib/screens.js';
 import RankList from '../../components/RankList.jsx';
 
@@ -94,6 +95,7 @@ export default function TimingAdmin() {
           }))}
         />
       </section>
+      <ScoreHint show={timing.status === 'ended'} />
     </>
   );
 }
