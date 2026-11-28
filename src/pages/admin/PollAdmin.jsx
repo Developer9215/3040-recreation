@@ -4,7 +4,9 @@ import { socket, useStore } from '../../lib/socket.js';
 const KINDS = [
   { id: 'choice', label: '객관식 (보기 고르기)' },
   { id: 'text', label: '주관식 (직접 적기)' },
+  { id: 'pick', label: '지목하기 (참가자 중 한 명)' },
 ];
+const KIND_NAME = { choice: '객관식', text: '주관식', pick: '지목하기' };
 const PRESETS = ['O, X', '1번, 2번, 3번, 4번', '찬성, 반대'];
 const STATUS = { idle: '대기 중', open: '🟢 진행 중', closed: '⏹ 마감 — 참가자에게 결과 공개됨' };
 
@@ -16,11 +18,12 @@ export default function PollAdmin() {
   if (!poll) return null;
 
   const isText = kind === 'text';
+  const isPick = kind === 'pick';
   const options = optionsText
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
-  const valid = isText || (options.length >= 2 && options.length <= 6);
+  const valid = kind !== 'choice' || (options.length >= 2 && options.length <= 6);
   const open = poll.status === 'open';
 
   // 준비한 질문을 입력란으로 불러와 고쳐 쓸 수 있게 한다.
@@ -37,7 +40,7 @@ export default function PollAdmin() {
 
       <section className="card flex flex-col gap-3">
         <h2 className="font-bold">형식</h2>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {KINDS.map((k) => (
             <button
               key={k.id}
@@ -54,13 +57,20 @@ export default function PollAdmin() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder={
-            isText
+            isPick
               ? '예: 주일학교 때 헌금으로 오락실에 제일 많이 갔을 것 같은 사람은?'
-              : '예: 가짜는 몇 번일까요? (비워 두고 말로 질문해도 됩니다)'
+              : isText
+                ? '예: 수련회 하면 가장 먼저 떠오르는 것은?'
+                : '예: 가짜는 몇 번일까요? (비워 두고 말로 질문해도 됩니다)'
           }
           maxLength={100}
         />
-        {isText ? (
+        {isPick ? (
+          <p className="text-sm text-slate-400">
+            지금 접속해 있는 참가자(이름 등록한 사람) 중 한 명을 고릅니다. 진행 중에 들어온 사람도 후보에 추가되고, 자기
+            자신은 고를 수 없습니다. 누가 누구를 지목했는지는 진행자 화면에만 보입니다.
+          </p>
+        ) : isText ? (
           <p className="text-sm text-slate-400">
             참가자가 답을 직접 적습니다(30자 이내). 띄어쓰기·대소문자만 다른 답은 같은 답으로 묶여 집계됩니다.
           </p>
@@ -117,7 +127,13 @@ export default function PollAdmin() {
       {poll.status !== 'idle' && (
         <section className="card flex flex-col gap-2">
           <h2 className="font-bold">{poll.question || '집계 현황'}</h2>
-          {poll.kind === 'text' ? <TextResults poll={poll} /> : <ChoiceResults poll={poll} />}
+          {poll.kind === 'text' ? (
+            <TextResults poll={poll} />
+          ) : poll.kind === 'pick' ? (
+            <PickResults poll={poll} />
+          ) : (
+            <ChoiceResults poll={poll} />
+          )}
         </section>
       )}
     </>
@@ -170,6 +186,28 @@ function TextResults({ poll }) {
   );
 }
 
+function PickResults({ poll }) {
+  const picks = poll.picks ?? [];
+  return (
+    <>
+      <p className="text-sm text-slate-400">후보 {poll.candidates?.length ?? 0}명</p>
+      {picks.length === 0 && <p className="text-sm text-slate-400">아직 지목한 사람이 없습니다.</p>}
+      {picks.map((p) => (
+        <div key={p.index} className="rounded-lg bg-slate-700/60 p-3">
+          <div className="flex items-center gap-3">
+            <span className="flex-1 text-lg font-black break-all">{p.name}</span>
+            <span className="font-mono font-bold">{p.count}표</span>
+          </div>
+          <p className="mt-1 text-sm text-slate-300">← {p.voters?.join(', ') || '-'}</p>
+        </div>
+      ))}
+      <p className="text-xs text-slate-400">
+        마감하면 지목된 사람과 표 수가 참가자에게 공개됩니다. 누가 지목했는지는 진행자 화면에만 보입니다.
+      </p>
+    </>
+  );
+}
+
 /** 미리 준비한 질문 목록. 당일에는 [다음 질문 시작]만 누르면 된다. */
 function Presets({ presets, open, onLoad }) {
   const next = presets.find((p) => !p.used);
@@ -212,7 +250,7 @@ function Presets({ presets, open, onLoad }) {
                       {p.question}
                     </p>
                     <p className="text-xs text-slate-400">
-                      {p.kind === 'text' ? '주관식' : `객관식 · ${p.options.join(' / ')}`}
+                      {p.kind === 'choice' ? `객관식 · ${p.options.join(' / ')}` : KIND_NAME[p.kind]}
                     </p>
                   </div>
                 </div>

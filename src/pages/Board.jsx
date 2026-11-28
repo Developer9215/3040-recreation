@@ -689,7 +689,15 @@ function PollBoard() {
   const closed = p.status === 'closed';
 
   let body;
-  if (p.kind === 'text') {
+  if (p.kind === 'pick') {
+    body = closed ? (
+      <Bars rows={(p.picks ?? []).slice(0, 8).map((r, i, all) => ({ label: r.name, count: r.count, correct: r.count === all[0].count }))} />
+    ) : (
+      <Big>
+        <p className="text-5xl font-black text-slate-300">👉 폰에서 한 명을 지목해 주세요</p>
+      </Big>
+    );
+  } else if (p.kind === 'text') {
     body = closed ? (
       <Bars rows={(p.answers ?? []).slice(0, 8).map((a) => ({ label: a.text, count: a.count }))} />
     ) : (

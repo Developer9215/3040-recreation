@@ -30,7 +30,13 @@ function PollGame() {
   return (
     <>
       {poll.question && <p className="card text-center text-xl font-bold">{poll.question}</p>}
-      {poll.kind === 'text' ? <TextPoll key={poll.round} poll={poll} /> : <ChoicePoll poll={poll} />}
+      {poll.kind === 'text' ? (
+        <TextPoll key={poll.round} poll={poll} />
+      ) : poll.kind === 'pick' ? (
+        <PickPoll key={poll.round} poll={poll} />
+      ) : (
+        <ChoicePoll poll={poll} />
+      )}
     </>
   );
 }
@@ -87,6 +93,106 @@ function ChoicePoll({ poll }) {
               ? '🎉 정답입니다!'
               : '아쉽지만 오답입니다.'
             : `투표가 마감되었습니다. (총 ${total}명)`}
+      </p>
+    </>
+  );
+}
+
+/** 지목하기: 참가자 중 한 명을 고른다(나는 빼고). 마감 후에는 많이 지목된 순서를 본다. */
+function PickPoll({ poll }) {
+  const { status, candidates = [], myIndex, myChoice, picks, total } = poll;
+  const [search, setSearch] = useState('');
+
+  if (status === 'open') {
+    const query = search.replace(/\s/g, '').toLowerCase();
+    const list = candidates
+      .map((name, index) => ({ name, index }))
+      .filter((c) => c.index !== myIndex && (!query || c.name.replace(/\s/g, '').toLowerCase().includes(query)))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    return (
+      <>
+        <p className="text-center text-slate-300">
+          {myChoice === null ? (
+            '한 명을 지목해 주세요.'
+          ) : (
+            <>
+              지목 완료: <b className="text-amber-300">{candidates[myChoice]}</b>
+              <br />
+              마감 전까지 바꿀 수 있습니다.
+            </>
+          )}
+        </p>
+        {candidates.length > 8 && (
+          <input
+            className="input"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="🔍 이름으로 찾기"
+            autoComplete="off"
+          />
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          {list.map((c) => (
+            <button
+              key={c.index}
+              onClick={() => socket.emit('poll:vote', c.index)}
+              className={`rounded-2xl border-4 p-4 text-lg font-black break-all transition select-none active:scale-95 ${
+                myChoice === c.index ? 'border-amber-400 bg-amber-500/30' : 'border-transparent bg-slate-700'
+              }`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+        {list.length === 0 && (
+          <p className="text-center text-slate-400">{query ? '찾는 이름이 없습니다.' : '지목할 수 있는 참가자가 없습니다.'}</p>
+        )}
+      </>
+    );
+  }
+
+  const top = picks?.[0]?.count ?? 0;
+  const me = picks?.find((p) => p.me);
+  return (
+    <>
+      <ol className="flex flex-col gap-2">
+        {picks?.map((p) => (
+          <li
+            key={p.index}
+            className={`relative overflow-hidden rounded-2xl border-4 p-4 text-xl font-black ${
+              p.mine ? 'border-amber-400' : 'border-transparent'
+            } ${p.count === top ? 'bg-emerald-700' : 'bg-slate-700'}`}
+          >
+            <span
+              className="absolute inset-y-0 left-0 bg-white/15"
+              style={{ width: `${Math.round((p.count / total) * 100)}%` }}
+              aria-hidden
+            />
+            <span className="relative flex items-center justify-between gap-3">
+              <span className="break-all">
+                {p.count === top && '👉 '}
+                {p.name}
+                {p.me && ' (나)'}
+              </span>
+              <span className="shrink-0 font-mono text-lg font-bold">{p.count}표</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-center text-slate-300">
+        {total ? `마감되었습니다. (총 ${total}명)` : '지목한 사람이 없습니다.'}
+        {me && (
+          <>
+            <br />
+            <b className="text-amber-300">내가 {me.count}표를 받았어요!</b>
+          </>
+        )}
+        {myChoice !== null && (
+          <>
+            <br />
+            노란 테두리가 내가 지목한 사람입니다.
+          </>
+        )}
       </p>
     </>
   );
