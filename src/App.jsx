@@ -18,6 +18,7 @@ import MiniTiming from './pages/MiniTiming.jsx';
 import MiniPoll from './pages/MiniPoll.jsx';
 import Scores from './pages/Scores.jsx';
 import Draw from './pages/Draw.jsx';
+import Gift from './pages/Gift.jsx';
 
 // 진행자 화면과 공용 보드는 참가자 폰에 필요 없으므로 열 때만 따로 받는다 (참가자 첫 로딩을 가볍게).
 const Admin = lazy(() => import('./pages/Admin.jsx'));
@@ -83,6 +84,7 @@ export default function App() {
         <Route path="/mini/timing" element={<MiniTiming />} />
         <Route path="/mini/poll" element={<MiniPoll />} />
         <Route path="/draw" element={<Draw />} />
+        <Route path="/gift" element={<Gift />} />
         <Route path="/scores" element={<Scores />} />
         <Route
           path={ADMIN_PATH}

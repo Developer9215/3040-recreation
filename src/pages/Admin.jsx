@@ -11,6 +11,7 @@ import RelayAdmin from './admin/RelayAdmin.jsx';
 import MiniAdmin from './admin/MiniAdmin.jsx';
 import ScoreAdmin from './admin/ScoreAdmin.jsx';
 import DrawAdmin from './admin/DrawAdmin.jsx';
+import GiftAdmin from './admin/GiftAdmin.jsx';
 import QuickScore from './admin/QuickScore.jsx';
 import AutoBackup from './admin/AutoBackup.jsx';
 import MatchTeams from './admin/MatchTeams.jsx';
@@ -24,6 +25,7 @@ const TABS = [
   { id: 'relay', label: '🔗 줄줄이', Panel: RelayAdmin },
   { id: 'mini', label: '🎮 미니게임', Panel: MiniAdmin },
   { id: 'draw', label: '🎁 추첨', Panel: DrawAdmin },
+  { id: 'gift', label: '🎀 선물교환', Panel: GiftAdmin },
   { id: 'score', label: '🏅 점수판', Panel: ScoreAdmin },
 ];
 const PIN_KEY = 'adminPin';

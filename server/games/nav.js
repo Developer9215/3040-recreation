@@ -15,6 +15,7 @@ const SCREENS = [
   '/mini/timing',
   '/mini/poll',
   '/draw',
+  '/gift',
   '/scores',
 ];
 

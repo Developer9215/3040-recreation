@@ -10,6 +10,7 @@ const GAMES = [
   { to: '/relay', emoji: '🔗', title: '줄줄이 말해요', desc: '팀 버저! 1번부터 끝까지 갔다가 다시 1번까지' },
   { to: '/mini', emoji: '🎮', title: '미니게임', desc: '터치 대결, 반응속도, 초 맞히기, 투표/OX' },
   { to: '/draw', emoji: '🎁', title: '경품 추첨', desc: '내 이름 구슬이 먼저 도착하면 당첨!' },
+  { to: '/gift', emoji: '🎀', title: '선물교환식', desc: '선물 힌트를 적고, 힌트를 보고 선물 고르기' },
   { to: '/scores', emoji: '🏅', title: '점수판', desc: '팀·개인 누적 점수' },
 ];
 

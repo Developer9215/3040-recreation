@@ -22,6 +22,7 @@ const TITLES = {
   '/mini/timing': '⏱ 감으로 초 맞히기',
   '/mini/poll': '🗳 투표',
   '/draw': '🎁 경품 추첨',
+  '/gift': '🎀 선물교환식',
   '/scores': '🏅 점수판',
 };
 const BOARDS = {
@@ -36,6 +37,7 @@ const BOARDS = {
   '/mini/timing': TimingBoard,
   '/mini/poll': PollBoard,
   '/draw': DrawBoard,
+  '/gift': GiftBoard,
   '/scores': ScoreBoard,
 };
 const joinUrl = () => `${location.origin}/`;
@@ -798,6 +800,57 @@ function DrawBoard() {
               ))}
             </div>
             <span className="text-xl text-slate-200">화면을 탭하면 닫고 구슬을 계속 볼 수 있어요</span>
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+const POP_MS = 7000; // 방금 고른 선물을 크게 보여 주는 시간
+
+/** 선물교환식: 힌트 카드를 모두 펼쳐 두고, 누가 고르면 '7번 선물 → 김철수'를 크게 띄운다 */
+function GiftBoard() {
+  const g = useStore('gift');
+  const now = useNow(g?.status === 'pick', 500);
+  const [closedAt, setClosedAt] = useState(null); // 탭해서 닫은 카드(고른 시각)
+  if (!g) return null;
+  if (!g.gifts.length) return <Waiting text="🎀 선물 힌트를 받고 있어요" sub="폰에서 [선물교환식] 화면을 열고 내 선물의 힌트를 적어 주세요" />;
+  const latest = g.gifts.filter((x) => x.pickedAt).sort((a, b) => b.pickedAt - a.pickedAt)[0];
+  const pop = g.status === 'pick' && latest && now - latest.pickedAt < POP_MS && closedAt !== latest.pickedAt;
+  const n = g.gifts.length;
+  const cols = n <= 6 ? 'grid-cols-3' : n <= 12 ? 'grid-cols-4' : n <= 20 ? 'grid-cols-5' : 'grid-cols-6';
+  const size = n <= 6 ? 'text-3xl' : n <= 12 ? 'text-2xl' : n <= 20 ? 'text-xl' : 'text-base';
+  const line =
+    g.status === 'collect'
+      ? `폰에서 선물 힌트를 적어 주세요 · 등록된 선물 ${n}개`
+      : g.status === 'pick'
+        ? `진행자가 부르면 폰에서 선물을 골라요 · 남은 선물 ${n - g.pickedCount}개`
+        : '🎉 선물교환 끝!';
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col gap-3">
+      <p className="text-center text-3xl font-black text-amber-300">{line}</p>
+      <div className={`grid min-h-0 flex-1 auto-rows-fr gap-3 overflow-hidden ${cols}`}>
+        {g.gifts.map((x) => (
+          <div key={x.no} className={`flex min-h-0 flex-col gap-1 overflow-hidden rounded-2xl p-3 ${x.picker ? 'bg-slate-900 text-slate-500' : 'bg-slate-800'}`}>
+            <p className={`font-black ${x.picker ? '' : 'text-amber-300'} ${size}`}>{x.no}번</p>
+            <p className={`min-h-0 flex-1 overflow-hidden leading-snug ${size}`}>{x.hint}</p>
+            {x.owner && <p className="truncate text-base text-slate-400">from. {x.owner}</p>}
+            {x.picker && <p className={`truncate font-black text-emerald-400 ${size}`}>→ {x.picker}</p>}
+          </div>
+        ))}
+      </div>
+      {pop && (
+        <>
+          <Confetti />
+          <button type="button" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60" onClick={() => setClosedAt(latest.pickedAt)}>
+            <div className="max-w-4xl rounded-3xl bg-amber-400 px-16 py-10 text-center text-slate-900" style={{ animation: 'pop-in 0.7s ease-out' }}>
+              <p className="text-4xl font-bold">🎁 {latest.no}번 선물</p>
+              <p className="mt-3 text-3xl">💬 {latest.hint}</p>
+              {latest.owner && <p className="mt-2 text-2xl">from. {latest.owner}</p>}
+              <p className="mt-4 text-8xl font-black">→ {latest.picker}</p>
+            </div>
           </button>
         </>
       )}

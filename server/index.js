@@ -10,6 +10,7 @@ import { createDetective } from './games/detective.js';
 import { createGuess } from './games/guess.js';
 import { createSketch } from './games/sketch.js';
 import { createDraw } from './games/draw.js';
+import { createGift } from './games/gift.js';
 import { createBingo } from './games/bingo.js';
 import { createBuzzer } from './games/buzzer.js';
 import { createRelay } from './games/relay.js';
@@ -92,6 +93,7 @@ const games = [
   createTiming(ctx),
   createPoll(ctx),
   createDraw(ctx),
+  createGift(ctx),
   createScore(ctx),
   createNav(ctx),
 ];

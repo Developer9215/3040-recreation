@@ -12,6 +12,7 @@ export const SCREENS = [
   { path: '/mini/timing', label: '초 맞히기' },
   { path: '/mini/poll', label: '투표/OX' },
   { path: '/draw', label: '경품 추첨' },
+  { path: '/gift', label: '선물교환' },
   { path: '/scores', label: '점수판' },
 ];
 
