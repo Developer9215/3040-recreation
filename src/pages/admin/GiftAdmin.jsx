@@ -1,6 +1,7 @@
-// 선물교환식 진행: 단계(힌트 받기 → 고르기 → 끝), 보낸 사람 공개 여부, 선물 목록 관리(대신 골라 주기·취소·힌트 수정·삭제).
+// 선물교환식 진행: 단계(힌트 받기 → 고르기 → 끝), 폰에서 고르기 열기/닫기, 보낸 사람 공개 여부, 선물 목록 관리(대신 골라 주기·취소·힌트 수정·삭제).
 import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
+import { confirmDialog } from '../../components/Dialog.jsx';
 
 const STEPS = [
   { id: 'collect', label: '① 힌트 받기' },
@@ -11,7 +12,14 @@ const STEPS = [
 export default function GiftAdmin() {
   const gift = useStore('gift');
   if (!gift) return <p className="text-slate-400">불러오는 중…</p>;
-  const { status, showOwner, previewHints, total, pickedCount, waiting = [], unregistered = [] } = gift;
+  const { status, showOwner, previewHints, pickOpen, autoClose, total, pickedCount, waiting = [], unregistered = [] } = gift;
+  const setStatus = async (id) => {
+    if (id === 'collect' && status !== 'collect' && !(await confirmDialog('고른 결과는 그대로 남습니다.', { title: '힌트 받기로 돌아갈까요?' }))) return;
+    socket.emit('gift:status', id);
+  };
+  const reset = async () => {
+    if (await confirmDialog('선물 목록과 고른 결과를 모두 지우고 처음부터 합니다.', { title: '선물교환을 초기화할까요?', ok: '초기화', danger: true })) socket.emit('gift:reset');
+  };
 
   return (
     <>
@@ -22,7 +30,7 @@ export default function GiftAdmin() {
             <button
               key={s.id}
               className={`btn px-1 ${status === s.id ? 'bg-amber-400 text-slate-900' : 'bg-slate-700'}`}
-              onClick={() => (s.id !== 'collect' || status === 'collect' || window.confirm('힌트 받기로 돌아갈까요? 고른 결과는 그대로 남습니다.')) && socket.emit('gift:status', s.id)}
+              onClick={() => setStatus(s.id)}
             >
               {s.label}
             </button>
@@ -30,9 +38,23 @@ export default function GiftAdmin() {
         </div>
         <p className="text-sm text-slate-400">
           {status === 'collect' && '참가자가 폰의 [선물교환] 화면에서 힌트를 적으면 선물 번호가 나옵니다. 선물에 그 번호를 붙여 두게 해 주세요.'}
-          {status === 'pick' && '고르는 순서는 현장에서 정해 주세요(나이순, 시계 방향 등). 부른 사람이 폰에서 힌트 카드를 고르면 보드에 크게 나옵니다.'}
+          {status === 'pick' && '고르는 순서는 현장에서 정해 주세요(나이순, 시계 방향 등). 한 사람을 부르고 아래 [📱 폰에서 고르기 열기]를 누르면, 그 사람이 폰에서 선물을 고르고 보드에 크게 나옵니다.'}
           {status === 'done' && '참가자 폰에서 더 고를 수 없습니다.'}
         </p>
+        {status === 'pick' && (
+          <div className={`flex flex-col gap-2 rounded-xl p-3 ${pickOpen ? 'bg-emerald-900/60 ring-2 ring-emerald-400' : 'bg-slate-900'}`}>
+            <button className={`btn py-5 text-lg ${pickOpen ? 'bg-slate-700' : 'bg-emerald-600'}`} onClick={() => socket.emit('gift:pickOpen', !pickOpen)}>
+              {pickOpen ? '🔒 폰에서 고르기 닫기' : '📱 폰에서 고르기 열기'}
+            </button>
+            <p className={`text-center text-sm font-bold ${pickOpen ? 'text-emerald-300' : 'text-slate-400'}`}>
+              {pickOpen ? '🟢 열림 — 아직 안 고른 사람이 폰에서 고를 수 있어요' : '⚪ 닫힘 — 폰에서 고를 수 없어요 (보기만 가능)'}
+            </p>
+            <label className="flex items-center gap-3">
+              <input type="checkbox" className="h-5 w-5" checked={autoClose} onChange={(e) => socket.emit('gift:autoClose', e.target.checked)} />
+              <span className="text-sm">한 명이 고르면 자동으로 닫기 <span className="text-xs text-slate-400">(끄면 닫을 때까지 여러 명이 고를 수 있어요)</span></span>
+            </label>
+          </div>
+        )}
         <label className="flex items-center gap-3 rounded-xl bg-slate-900 p-3">
           <input type="checkbox" className="h-6 w-6" checked={showOwner} onChange={(e) => socket.emit('gift:showOwner', e.target.checked)} />
           <span>
@@ -79,7 +101,7 @@ export default function GiftAdmin() {
 
       <button
         className="btn bg-rose-900 text-rose-100"
-        onClick={() => window.confirm('선물 목록과 고른 결과를 모두 지우고 처음부터 할까요?') && socket.emit('gift:reset')}
+        onClick={reset}
       >
         전체 초기화
       </button>
@@ -142,7 +164,7 @@ function GiftRow({ g, admin, waiting }) {
           <span className="font-bold text-emerald-300">→ {g.picker}</span>
           <button
             className="rounded-lg bg-slate-700 px-2 py-1 text-xs"
-            onClick={() => window.confirm(`${g.no}번 선물을 고른 것을 취소할까요?`) && socket.emit('gift:unpick', g.no)}
+            onClick={async () => (await confirmDialog(`${g.picker}님이 고른 것이 취소되고 다시 고를 수 있는 선물이 됩니다.`, { title: `${g.no}번 선물 고른 것을 취소할까요?` })) && socket.emit('gift:unpick', g.no)}
           >
             ↶ 고른 것 취소
           </button>
@@ -162,7 +184,7 @@ function GiftRow({ g, admin, waiting }) {
           </button>
           <button
             className="shrink-0 text-xs text-rose-300 underline"
-            onClick={() => window.confirm(`${g.no}번 선물을 목록에서 지울까요?`) && socket.emit('gift:remove', g.no)}
+            onClick={async () => (await confirmDialog(`💬 ${g.hint}`, { title: `${g.no}번 선물을 목록에서 지울까요?`, ok: '삭제', danger: true })) && socket.emit('gift:remove', g.no)}
           >
             삭제
           </button>

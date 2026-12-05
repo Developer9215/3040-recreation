@@ -6,6 +6,7 @@ import { serverNow, useStore } from '../lib/socket.js';
 import { SCREENS, seconds } from '../lib/screens.js';
 import MarbleRace from '../components/MarbleRace.jsx';
 import Confetti from '../components/Confetti.jsx';
+import GiftCard, { Snow } from '../components/GiftCard.jsx';
 import SketchCanvas from '../components/SketchCanvas.jsx';
 import { RULES, RULE_STORES } from '../lib/rules.js';
 import { MATCH_SCREENS, matchLabel } from '../lib/match.js';
@@ -885,7 +886,6 @@ function DrawBoard() {
 
 const POP_MS = 7000; // 방금 고른 선물을 크게 보여 주는 시간
 
-/** 선물교환식: 힌트 카드를 모두 펼쳐 두고, 누가 고르면 '7번 선물 → 김철수'를 크게 띄운다 */
 /** 힌트 받는 중: 힌트·목록은 숨기고 등록된 개수만 선물 상자로 보여 준다 */
 function GiftCollecting({ total }) {
   const size = total <= 12 ? 'text-8xl' : total <= 30 ? 'text-6xl' : 'text-4xl';
@@ -902,10 +902,12 @@ function GiftCollecting({ total }) {
       </div>
       <p className="text-4xl font-black text-amber-300">등록된 선물 {total}개</p>
       <p className="text-2xl text-slate-400">🤫 힌트는 모두 등록한 뒤에 공개돼요</p>
+      <Snow />
     </Big>
   );
 }
 
+/** 선물교환식: 선물 상자(힌트 태그)를 모두 펼쳐 두고, 누가 고르면 '7번 선물 → 김철수'를 크게 띄운다 */
 function GiftBoard() {
   const g = useStore('gift');
   const now = useNow(g?.status === 'pick', 500);
@@ -917,37 +919,39 @@ function GiftBoard() {
   const pop = g.status === 'pick' && latest && now - latest.pickedAt < POP_MS && closedAt !== latest.pickedAt;
   const n = g.gifts.length;
   const cols = n <= 6 ? 'grid-cols-3' : n <= 12 ? 'grid-cols-4' : n <= 20 ? 'grid-cols-5' : 'grid-cols-6';
-  const size = n <= 6 ? 'text-3xl' : n <= 12 ? 'text-2xl' : n <= 20 ? 'text-xl' : 'text-base';
-  const line =
-    g.status === 'collect'
-      ? `폰에서 선물 힌트를 적어 주세요 · 등록된 선물 ${n}개`
-      : g.status === 'pick'
-        ? `진행자가 부르면 폰에서 선물을 골라요 · 남은 선물 ${n - g.pickedCount}개`
-        : '🎉 선물교환 끝!';
+  const size = n <= 8 ? 'lg' : n <= 20 ? 'md' : 'sm';
+  const left = n - g.pickedCount;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-3">
-      <p className="text-center text-3xl font-black text-amber-300">{line}</p>
-      <div className={`grid min-h-0 flex-1 auto-rows-fr gap-3 overflow-hidden ${cols}`}>
+      <Snow />
+      <div className="flex items-center justify-center gap-4">
+        <p className="text-3xl font-black text-amber-300">
+          {g.status === 'collect' && `🎀 폰에서 선물 힌트를 적어 주세요 · 등록된 선물 ${n}개`}
+          {g.status === 'pick' && `🎄 남은 선물 ${left}개`}
+          {g.status === 'done' && '🎉 선물교환 끝! 메리 크리스마스!'}
+        </p>
+        {g.status === 'pick' && (
+          <span className={`rounded-full px-5 py-1 text-2xl font-black ${g.pickOpen ? 'animate-pulse bg-emerald-500 text-slate-900' : 'bg-slate-700 text-slate-300'}`}>
+            {g.pickOpen ? '📱 지금 폰에서 고르세요!' : '⏳ 진행자가 부르면 골라요'}
+          </span>
+        )}
+      </div>
+      <div className={`relative grid min-h-0 flex-1 auto-rows-fr gap-3 overflow-hidden ${cols}`}>
         {g.gifts.map((x) => (
-          <div key={x.no} className={`flex min-h-0 flex-col gap-1 overflow-hidden rounded-2xl p-3 ${x.picker ? 'bg-slate-900 text-slate-500' : 'bg-slate-800'}`}>
-            <p className={`font-black ${x.picker ? '' : 'text-amber-300'} ${size}`}>{x.no}번</p>
-            <p className={`min-h-0 flex-1 overflow-hidden leading-snug ${size}`}>{x.hint}</p>
-            {x.owner && <p className="truncate text-base text-slate-400">from. {x.owner}</p>}
-            {x.picker && <p className={`truncate font-black text-emerald-400 ${size}`}>→ {x.picker}</p>}
-          </div>
+          <GiftCard key={x.no} g={x} size={size} />
         ))}
       </div>
       {pop && (
         <>
           <Confetti />
-          <button type="button" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60" onClick={() => setClosedAt(latest.pickedAt)}>
-            <div className="max-w-4xl rounded-3xl bg-amber-400 px-16 py-10 text-center text-slate-900" style={{ animation: 'pop-in 0.7s ease-out' }}>
-              <p className="text-4xl font-bold">🎁 {latest.no}번 선물</p>
-              <p className="mt-3 text-3xl">💬 {latest.hint}</p>
-              {latest.owner && <p className="mt-2 text-2xl">from. {latest.owner}</p>}
-              <p className="mt-4 text-8xl font-black">→ {latest.picker}</p>
+          <button type="button" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-black/70" onClick={() => setClosedAt(latest.pickedAt)}>
+            <div className="w-full max-w-5xl" style={{ animation: 'pop-in 0.7s ease-out' }}>
+              <GiftCard g={{ ...latest, picker: null }} size="xl" />
             </div>
+            <p className="text-8xl font-black text-amber-300 drop-shadow-lg" style={{ animation: 'pop-in 0.9s ease-out' }}>
+              🎉 → {latest.picker}
+            </p>
           </button>
         </>
       )}

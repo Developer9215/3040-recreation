@@ -1,6 +1,8 @@
 // 선물교환식: 각자 준비해 온 선물의 힌트를 폰에 적어 두면, 힌트를 보고 다른 사람의 선물을 고른다.
 // - 힌트를 적으면 선물 번호가 정해진다. 실제 선물에 그 번호를 붙여 두면, 누가 보낸 선물인지 숨겨도 번호로 바로 주고받을 수 있다.
 // - 단계: collect(힌트 받기) → pick(고르기) → done(끝). 고르는 순서는 진행자가 현장에서 말로 정한다(앱은 순서를 강제하지 않음).
+// - 고르기 단계에서도 진행자가 [폰에서 고르기]를 열었을 때만 참가자가 폰으로 고를 수 있다. 부른 사람이 고를 때만 열고,
+//   [한 명이 고르면 자동으로 닫기]가 켜져 있으면 누군가 고르는 순간 닫힌다. 진행자의 [대신 골라 주기]는 언제든 된다.
 // - 선물을 등록한 사람만 한 번 고를 수 있고, 자기 선물은 고를 수 없다. 가장 먼저 고른 사람이 가져간다.
 // - 마지막 한 사람에게 자기 선물만 남게 되는 선택은 막는다(남은 선물 수 = 아직 안 고른 사람 수가 항상 같으므로 이 경우만 막으면 된다).
 // - 보낸 사람 공개 여부는 진행자가 정한다. 비공개면 참가자·보드에는 보낸 사람을 보내지 않는다(진행자에게는 항상 보임).
@@ -14,7 +16,7 @@ const MAX_GIFTS = 100;
 const clean = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_HINT) : '');
 
 export function createGift(ctx) {
-  const state = { status: 'collect', showOwner: false, previewHints: false };
+  const state = { status: 'collect', showOwner: false, previewHints: false, pickOpen: false, autoClose: true };
   // 보낸 사람 clientId -> { no, hint, pickedBy, pickedAt }. 한 사람당 선물 하나.
   const gifts = new Map();
   let nextNo = 1; // 지운 번호는 다시 쓰지 않는다(이미 선물에 붙여 둔 번호와 헷갈리지 않게)
@@ -53,6 +55,8 @@ export function createGift(ctx) {
       state.status = STATUSES.includes(data.status) ? data.status : 'collect';
       state.showOwner = !!data.showOwner;
       state.previewHints = !!data.previewHints;
+      state.pickOpen = !!data.pickOpen;
+      state.autoClose = data.autoClose !== false;
       gifts.clear();
       for (const e of Array.isArray(data.gifts) ? data.gifts.slice(0, MAX_GIFTS) : []) {
         const [id, g] = Array.isArray(e) ? e : [];
@@ -91,7 +95,7 @@ export function createGift(ctx) {
           hint: mine?.hint ?? '',
           myGiftPicker: mine?.pickedBy ? nameOnly(mine.pickedBy) : null, // 내 선물을 가져간 사람
           picked: myPick ? myPick[1].no : null,
-          canPick: state.status === 'pick' && !!mine && !myPick,
+          canPick: state.status === 'pick' && state.pickOpen && !!mine && !myPick,
         },
       };
       if (isAdmin) {
@@ -134,21 +138,35 @@ export function createGift(ctx) {
       // 선물 고르기 (먼저 도착한 사람이 가져간다)
       socket.on('gift:pick', (no, ack) => {
         if (state.status !== 'pick') return ack?.({ ok: false, error: '지금은 선물을 고를 수 없어요.' });
+        if (!state.pickOpen) return ack?.({ ok: false, error: '진행자가 고르기를 열면 고를 수 있어요.' });
         const error = pickError(clientId, no);
         if (error) return ack?.({ ok: false, error });
         Object.assign(byNo(no)[1], { pickedBy: clientId, pickedAt: Date.now() });
+        if (state.autoClose) state.pickOpen = false;
         ack?.({ ok: true });
         ctx.broadcast(game);
       });
 
       ctx.onAdmin(socket, 'gift:status', (status) => {
         if (!STATUSES.includes(status)) return;
+        if (status !== state.status) state.pickOpen = false; // 단계가 바뀌면 고르기는 닫힌 채로 시작
         state.status = status;
         ctx.broadcast(game);
       });
 
       ctx.onAdmin(socket, 'gift:showOwner', (on) => {
         state.showOwner = !!on;
+        ctx.broadcast(game);
+      });
+
+      // 폰에서 고르기 열기/닫기, 한 명이 고르면 자동으로 닫기
+      ctx.onAdmin(socket, 'gift:pickOpen', (on) => {
+        if (state.status !== 'pick') return;
+        state.pickOpen = !!on;
+        ctx.broadcast(game);
+      });
+      ctx.onAdmin(socket, 'gift:autoClose', (on) => {
+        state.autoClose = !!on;
         ctx.broadcast(game);
       });
 
@@ -195,7 +213,7 @@ export function createGift(ctx) {
       ctx.onAdmin(socket, 'gift:reset', () => {
         gifts.clear();
         nextNo = 1;
-        Object.assign(state, { status: 'collect', showOwner: false, previewHints: false });
+        Object.assign(state, { status: 'collect', showOwner: false, previewHints: false, pickOpen: false, autoClose: true });
         ctx.broadcast(game);
       });
     },

@@ -115,3 +115,47 @@ body {
     transform: translateX(10px);
   }
 }
+
+/* 선물교환: 포장지(물방울 무늬) + 세로 리본 + 뚜껑 띠. 색은 --c1/--c2(포장지), --rb(리본) */
+.gift-box {
+  position: relative;
+  border-radius: 1rem;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 0.6rem), var(--rb) calc(50% - 0.6rem) calc(50% + 0.6rem), transparent calc(50% + 0.6rem)),
+    linear-gradient(180deg, transparent 1.6rem, rgb(0 0 0 / 0.2) 1.6rem calc(1.6rem + 3px), transparent calc(1.6rem + 3px)),
+    radial-gradient(rgb(255 255 255 / 0.16) 2px, transparent 2.5px) 0 0 / 14px 14px,
+    linear-gradient(135deg, var(--c1), var(--c2));
+  box-shadow:
+    0 8px 20px rgb(0 0 0 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+.gift-tag {
+  border-radius: 0.6rem;
+  background: #fffbeb;
+  color: #1e293b;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.25);
+}
+
+/* 눈 내리기 */
+@keyframes snow-fall {
+  0% {
+    transform: translate(0, -5vh);
+  }
+  100% {
+    transform: translate(3vw, 105vh);
+  }
+}
+
+/* 선물 흔들기 (고르기를 기다릴 때) */
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
