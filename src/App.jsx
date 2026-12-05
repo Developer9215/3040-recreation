@@ -65,7 +65,7 @@ export default function App() {
       <InAppBanner />
       <header className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
         <Link to="/" className="font-bold">
-          🎉 3040 레크리에이션
+          🎉 다함께 레크리에이션
         </Link>
         <span className={`text-xs ${connected ? 'text-emerald-400' : 'text-rose-400'}`}>
           ● {connected ? '연결됨' : '연결 중…'}

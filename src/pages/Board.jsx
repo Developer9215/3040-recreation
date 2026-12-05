@@ -52,7 +52,7 @@ export default function Board() {
 
   const screen = nav?.board ?? nav?.screen ?? '/';
   const Game = BOARDS[screen];
-  const title = TITLES[screen] ?? '🎉 3040 레크리에이션';
+  const title = TITLES[screen] ?? '🎉 다함께 레크리에이션';
   // 진행자가 [규칙 설명 띄우기]를 누르면 게임 화면 대신 규칙을 크게 보여 준다
   const showRules = !!nav?.rules && !!RULES[screen];
 
