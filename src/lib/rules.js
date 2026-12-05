@@ -58,6 +58,26 @@ export const RULES = {
     };
   },
 
+  '/chain': (s) => {
+    const st = s?.settings ?? { drawSec: 60, writeSec: 25, maxSteps: 6 };
+    return {
+      how: [
+        '팀원마다 스케치북 1권과 비밀 제시어를 받아요',
+        `① 내 제시어를 그려요 (${st.drawSec}초)`,
+        `② 스케치북이 옆 팀원에게 넘어가요. 앞사람 그림을 보고 무엇인지 적어요 (${st.writeSec}초)`,
+        '③ 앞사람이 적은 글을 보고 다시 그려요 … 그림과 글을 번갈아 이어 가요',
+        '끝나면 스케치북을 한 장씩 펼쳐 보며 어떻게 바뀌었는지 함께 봐요',
+      ],
+      judge: [
+        '그림에 글자·숫자를 쓰면 안 돼요',
+        '바로 앞 장만 볼 수 있어요. 처음 제시어는 마지막에 공개돼요',
+        `팀원 수만큼(최대 ${st.maxSteps}번) 넘기고, 모두 다 하거나 시간이 끝나면 다음으로 넘어가요`,
+        '마지막에 적은 글이 처음 제시어와 같으면 전달 성공!',
+      ],
+      score: [`전달에 성공한 스케치북 1권마다 그 팀 +${s?.pointRule?.success ?? 10}점`, HOST_SCORE],
+    };
+  },
+
   '/sketch': (s) => {
     const known = s && s.status !== 'idle';
     const r = s?.pointRule ?? DEFAULT_PAIR;
@@ -195,6 +215,7 @@ export const RULE_STORES = {
   '/detective': 'detective',
   '/guess': 'guess',
   '/sketch': 'sketch',
+  '/chain': 'chain',
   '/bingo': 'bingo',
   '/buzzer': 'buzzer',
   '/relay': 'relay',

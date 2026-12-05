@@ -12,9 +12,9 @@ const ERASE = [16, 36, 70];
 const FLUSH_MS = 50;
 const MAX_CHUNK = 400;
 
-const widthOf = (s) => (s.c === ERASER ? ERASE : PEN)[s.w];
+export const widthOf = (s) => (s.c === ERASER ? ERASE : PEN)[s.w];
 
-function drawStroke(g, s) {
+export function drawStroke(g, s) {
   const p = s.pts;
   g.strokeStyle = COLORS[s.c];
   g.fillStyle = COLORS[s.c];

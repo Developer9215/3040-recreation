@@ -4,6 +4,7 @@ export const SCREENS = [
   { path: '/detective', label: '진짜?가짜!' },
   { path: '/guess', label: '양세찬 게임' },
   { path: '/sketch', label: '그림 맞히기' },
+  { path: '/chain', label: '그림 릴레이' },
   { path: '/bingo', label: '빙고' },
   { path: '/buzzer', label: '버저' },
   { path: '/relay', label: '줄줄이 말해요' },

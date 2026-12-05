@@ -15,6 +15,7 @@ const FIELDS = {
     ['write', '출제 (제시어를 정해 준 사람)'],
   ],
   relay: [['win', '성공한 팀']],
+  chain: [['success', '전달 성공 (스케치북 1권당, 그 팀)']],
 };
 const MAX_RANKS = 5;
 

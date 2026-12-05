@@ -18,6 +18,7 @@ export const DEFAULT_RULES = {
   timing: { ranks: [30, 20, 10] },
   bingo: { ranks: [30, 20, 10] },
   relay: { win: 20 },
+  chain: { success: 10 },
 };
 
 const isPoint = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_POINT;

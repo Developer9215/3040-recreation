@@ -5,6 +5,7 @@ import { RULES } from '../lib/rules.js';
 import DetectiveAdmin from './admin/DetectiveAdmin.jsx';
 import GuessAdmin from './admin/GuessAdmin.jsx';
 import SketchAdmin from './admin/SketchAdmin.jsx';
+import ChainAdmin from './admin/ChainAdmin.jsx';
 import BingoAdmin from './admin/BingoAdmin.jsx';
 import BuzzerAdmin from './admin/BuzzerAdmin.jsx';
 import RelayAdmin from './admin/RelayAdmin.jsx';
@@ -20,6 +21,7 @@ const TABS = [
   { id: 'detective', label: '🕵️ 진짜?가짜!', Panel: DetectiveAdmin },
   { id: 'guess', label: '🙈 양세찬', Panel: GuessAdmin },
   { id: 'sketch', label: '🎨 그림', Panel: SketchAdmin },
+  { id: 'chain', label: '🖍️ 그림 릴레이', Panel: ChainAdmin },
   { id: 'bingo', label: '🔢 빙고', Panel: BingoAdmin },
   { id: 'buzzer', label: '🔔 버저', Panel: BuzzerAdmin },
   { id: 'relay', label: '🔗 줄줄이', Panel: RelayAdmin },

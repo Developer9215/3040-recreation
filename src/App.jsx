@@ -9,6 +9,7 @@ import Home from './pages/Home.jsx';
 import Detective from './pages/Detective.jsx';
 import Guess from './pages/Guess.jsx';
 import Sketch from './pages/Sketch.jsx';
+import Chain from './pages/Chain.jsx';
 import Bingo from './pages/Bingo.jsx';
 import Buzzer from './pages/Buzzer.jsx';
 import Relay from './pages/Relay.jsx';
@@ -76,6 +77,7 @@ export default function App() {
         <Route path="/detective" element={<Detective />} />
         <Route path="/guess" element={<Guess />} />
         <Route path="/sketch" element={<Sketch />} />
+        <Route path="/chain" element={<Chain />} />
         <Route path="/bingo" element={<Bingo />} />
         <Route path="/buzzer" element={<Buzzer />} />
         <Route path="/relay" element={<Relay />} />

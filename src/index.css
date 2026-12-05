@@ -159,3 +159,28 @@ body {
     transform: rotate(3deg);
   }
 }
+
+/* 그림 릴레이: 스프링 스케치북 표지·종이 */
+.sketch-cover {
+  position: relative;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #fcd34d, #f59e0b);
+  box-shadow: 0 6px 0 #b45309;
+}
+.sketch-cover::before,
+.sketch-page::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 14px;
+  right: 14px;
+  height: 14px;
+  background: radial-gradient(circle at 50% 50%, #0f172a 3px, #94a3b8 4px, #94a3b8 5px, transparent 6px) 0 0 / 18px 14px repeat-x;
+}
+.sketch-page {
+  position: relative;
+  margin-top: 7px;
+  border-radius: 0.75rem;
+  background: repeating-linear-gradient(#fffdf5 0 27px, #e0e7ff 27px 28px);
+  box-shadow: 0 3px 0 #cbd5e1;
+}

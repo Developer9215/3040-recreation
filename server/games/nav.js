@@ -7,6 +7,7 @@ const SCREENS = [
   '/detective',
   '/guess',
   '/sketch',
+  '/chain',
   '/bingo',
   '/buzzer',
   '/relay',

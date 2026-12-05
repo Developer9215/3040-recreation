@@ -9,6 +9,7 @@ import { createSaver, loadData } from './util.js';
 import { createDetective } from './games/detective.js';
 import { createGuess } from './games/guess.js';
 import { createSketch } from './games/sketch.js';
+import { createChain } from './games/chain.js';
 import { createDraw } from './games/draw.js';
 import { createGift } from './games/gift.js';
 import { createBingo } from './games/bingo.js';
@@ -97,6 +98,7 @@ const games = [
   createDetective(ctx, { tracksDir: path.join(SOUNDS_DIR, 'tracks') }),
   createGuess(ctx),
   createSketch(ctx, { wordsFile: path.join(CONTENT_DIR, 'sketch-words.txt') }),
+  createChain(ctx, { wordsFile: path.join(CONTENT_DIR, 'sketch-words.txt') }),
   createBingo(ctx),
   createBuzzer(ctx, { quizFile: path.join(CONTENT_DIR, 'speed-quiz.txt') }),
   createRelay(ctx, { quizFile: path.join(CONTENT_DIR, 'quiz.txt') }),

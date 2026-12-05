@@ -5,6 +5,7 @@ const GAMES = [
   { to: '/detective', emoji: '🕵️', title: '명탐정 게임: 진짜? 가짜!', desc: '나만 다른 음악·단어를 받은 가짜를 찾아라' },
   { to: '/guess', emoji: '🙈', title: '양세찬 게임', desc: '나만 모르는 내 제시어를 질문으로 맞혀라' },
   { to: '/sketch', emoji: '🎨', title: '그림 맞히기', desc: '한 명이 그리고, 나머지는 폰으로 정답 입력' },
+  { to: '/chain', emoji: '🖍️', title: '그림 릴레이', desc: '팀 안에서 스케치북을 돌리며 그림 → 글 → 그림으로 전달' },
   { to: '/bingo', emoji: '🔢', title: '디지털 빙고', desc: '목표 줄 수를 먼저 채우고 외치기' },
   { to: '/buzzer', emoji: '🔔', title: '버저', desc: '가장 먼저 누른 사람이 정답 기회' },
   { to: '/relay', emoji: '🔗', title: '줄줄이 말해요', desc: '팀 버저! 1번부터 끝까지 갔다가 다시 1번까지' },

@@ -8,6 +8,7 @@ import MarbleRace from '../components/MarbleRace.jsx';
 import Confetti from '../components/Confetti.jsx';
 import GiftCard, { Snow } from '../components/GiftCard.jsx';
 import SketchCanvas from '../components/SketchCanvas.jsx';
+import ChainBook from '../components/ChainBook.jsx';
 import { RULES, RULE_STORES } from '../lib/rules.js';
 import { MATCH_SCREENS, matchLabel } from '../lib/match.js';
 
@@ -15,6 +16,7 @@ const TITLES = {
   '/detective': '🕵️ 명탐정 게임: 진짜? 가짜!',
   '/guess': '🙈 양세찬 게임',
   '/sketch': '🎨 그림 맞히기',
+  '/chain': '🖍️ 그림 릴레이',
   '/bingo': '🔢 디지털 빙고',
   '/buzzer': '🔔 버저',
   '/relay': '🔗 줄줄이 말해요',
@@ -30,6 +32,7 @@ const BOARDS = {
   '/detective': DetectiveBoard,
   '/guess': GuessBoard,
   '/sketch': SketchBoard,
+  '/chain': ChainBoard,
   '/bingo': BingoBoard,
   '/buzzer': BuzzerBoard,
   '/relay': RelayBoard,
@@ -414,6 +417,36 @@ function SketchResultTable({ standings, team }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** 그림 릴레이: 진행 중에는 차례·남은 시간·팀별 완료 수, 끝나면 스케치북을 한 장씩 크게 공개 */
+function ChainBoard() {
+  const g = useStore('chain');
+  const now = useNow(g?.status === 'play', 250);
+  if (!g) return null;
+  if (g.status === 'idle') return <Waiting text="📒 곧 스케치북을 나눠 드려요" sub="폰에서 [그림 릴레이] 화면을 열고 기다려 주세요" />;
+  if (g.status === 'reveal') return <ChainBook reveal={g.reveal} round={g.round} board />;
+  const left = Math.max(0, Math.ceil((g.deadline - now) / 1000));
+  const draw = g.kind === 'draw';
+  return (
+    <Big className="gap-8">
+      <p className="text-4xl font-bold text-slate-300">
+        {g.step + 1} / {g.steps} 번째 차례
+      </p>
+      <p className="text-8xl font-black">{draw ? '✏️ 받은 것을 그려요!' : '📝 그림을 보고 적어요!'}</p>
+      <p className={`font-mono text-[10rem] leading-none font-black ${left <= 10 ? 'animate-pulse text-rose-400' : 'text-amber-300'}`}>{left}</p>
+      <div className="flex flex-wrap justify-center gap-4">
+        {g.teams.map((t) => (
+          <div key={t.name} className="sketch-page min-w-56 px-6 pt-4 pb-3 text-slate-900">
+            <p className="text-3xl font-black">{t.name}</p>
+            <p className="text-2xl">{t.active ? `${'📒'.repeat(t.done)}${'✏️'.repeat(t.size - t.done)}` : '🙌 다 돌았어요'}</p>
+            {t.active && <p className="text-xl font-bold text-slate-500">{t.done}/{t.size}명 완료</p>}
+          </div>
+        ))}
+      </div>
+      <p className="text-2xl text-slate-400">글자·숫자는 그리면 안 돼요 · 다른 사람 폰을 보지 마세요!</p>
+    </Big>
   );
 }
 
