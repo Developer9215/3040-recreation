@@ -9,9 +9,23 @@ export default function Buzzer() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4">
       <h1 className="text-xl font-bold">🔔 버저</h1>
       <NameGate>
+        <Question />
         <BuzzerGame />
       </NameGate>
     </main>
+  );
+}
+
+/** 스피드 퀴즈 문제 (진행자가 냈을 때만). 정답은 진행자가 공개해야 보인다 */
+function Question() {
+  const q = useStore('buzzer')?.question;
+  if (!q) return null;
+  return (
+    <section className="rounded-2xl bg-indigo-700 p-4 text-center">
+      <p className="text-xs text-indigo-200">⚡ 스피드 퀴즈 · {q.corner}</p>
+      <p className="mt-1 text-2xl font-black break-keep">{q.text}</p>
+      {q.answer && <p className="mt-2 text-xl font-black text-amber-300">💡 {q.answer}</p>}
+    </section>
   );
 }
 

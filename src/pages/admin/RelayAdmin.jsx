@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
 import ResultApply from './ResultApply.jsx';
-
+import QuestionBank from './QuestionBank.jsx';
 
 const STATUS = {
   idle: ['문제 대기 중', 'text-slate-400'],
@@ -29,7 +29,15 @@ export default function RelayAdmin() {
       {relay.question && <Live relay={relay} />}
 
       <Teams teams={relay.teams} />
-      <QuestionList relay={relay} onAsk={ask} />
+      <QuestionBank
+        questions={relay.questions}
+        currentId={relay.question?.id}
+        busy={relay.status === 'open' || relay.status === 'relay'}
+        onAsk={ask}
+        onClearPlayed={() => socket.emit('relay:clearPlayed')}
+        file="content/quiz.txt"
+        hint="문제를 누르면 바로 보드와 폰에 나오고 버저가 열립니다."
+      />
     </>
   );
 }
@@ -160,64 +168,6 @@ function Teams({ teams }) {
           </span>
         ))}
       </div>
-    </section>
-  );
-}
-
-function QuestionList({ relay, onAsk }) {
-  const [text, setText] = useState('');
-  const busy = relay.status === 'open' || relay.status === 'relay';
-  const corners = [];
-  for (const q of relay.questions ?? []) {
-    let group = corners.find((c) => c.name === q.corner);
-    if (!group) corners.push((group = { name: q.corner, items: [] }));
-    group.items.push(q);
-  }
-  const confirmAsk = (input) => (!busy || window.confirm('진행 중인 문제를 끝내고 새 문제를 낼까요?')) && onAsk(input);
-
-  return (
-    <section className="card flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-bold">문제 내기</h2>
-        <button className="text-xs text-slate-400 underline" onClick={() => socket.emit('relay:clearPlayed')}>
-          진행 표시 지우기
-        </button>
-      </div>
-      {corners.length === 0 && <p className="text-sm text-slate-400">content/quiz.txt에 문제가 없습니다.</p>}
-      {corners.map((c) => (
-        <div key={c.name} className="flex flex-col gap-1">
-          <h3 className="text-sm font-bold text-slate-400">{c.name}</h3>
-          {c.items.map((q) => (
-            <button
-              key={q.id}
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left ${relay.question?.id === q.id ? 'bg-indigo-700' : q.played ? 'bg-slate-900 text-slate-500' : 'bg-slate-700'}`}
-              onClick={() => confirmAsk({ id: q.id })}
-            >
-              <span className="min-w-0 flex-1">
-                {q.text}
-                {q.answer && <span className="block truncate text-xs text-slate-400">답: {q.answer}</span>}
-              </span>
-              {q.played && <span className="shrink-0 text-xs">✓ 진행함</span>}
-            </button>
-          ))}
-        </div>
-      ))}
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) {
-            confirmAsk({ text });
-            setText('');
-          }
-        }}
-      >
-        <input className="input min-w-0 flex-1 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="즉석 문제 직접 입력" maxLength={120} />
-        <button className="btn-primary shrink-0" disabled={!text.trim()}>
-          내기
-        </button>
-      </form>
-      <p className="text-xs text-slate-400">문제를 누르면 바로 보드와 폰에 나오고 버저가 열립니다. 문제 파일: content/quiz.txt</p>
     </section>
   );
 }

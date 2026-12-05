@@ -98,7 +98,7 @@ const games = [
   createGuess(ctx),
   createSketch(ctx, { wordsFile: path.join(CONTENT_DIR, 'sketch-words.txt') }),
   createBingo(ctx),
-  createBuzzer(ctx),
+  createBuzzer(ctx, { quizFile: path.join(CONTENT_DIR, 'speed-quiz.txt') }),
   createRelay(ctx, { quizFile: path.join(CONTENT_DIR, 'quiz.txt') }),
   createTap(ctx),
   createReaction(ctx),

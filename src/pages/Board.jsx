@@ -610,11 +610,28 @@ function BingoBoard() {
 function BuzzerBoard() {
   const z = useStore('buzzer');
   if (!z) return null;
+  const q = z.question;
+  if (!q) return <BuzzerState z={z} />;
+  // 스피드 퀴즈: 위에 문제(정답 공개 시 정답), 아래에 버저 상태
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-5">
+      <div className="rounded-3xl bg-indigo-800 px-8 py-6 text-center">
+        <p className="text-2xl text-indigo-200">⚡ 스피드 퀴즈 · {q.corner}</p>
+        <p className="mt-2 text-6xl leading-tight font-black break-keep">{q.text}</p>
+        {q.answer && <p className="mt-4 animate-[pop-in_0.4s_ease-out] text-6xl font-black text-amber-300">💡 {q.answer}</p>}
+      </div>
+      <BuzzerState z={z} compact />
+    </div>
+  );
+}
+
+/** 버저 상태: 대기 / 지금 누르세요 / 1등 (compact: 문제 아래 작게) */
+function BuzzerState({ z, compact = false }) {
   const [first, ...rest] = z.presses;
   if (z.status === 'locked') {
     return (
-      <Big className="gap-8">
-        <p className="text-6xl font-black">잠시 기다려 주세요</p>
+      <Big className="gap-6">
+        <p className={`${compact ? 'text-5xl' : 'text-6xl'} font-black`}>잠시 기다려 주세요</p>
         <p className="text-3xl text-slate-400">진행자가 버저를 열면 누를 수 있어요 · 미리 누르면 2초 동안 정지!</p>
         <FoulLine names={z.fouls} />
       </Big>
@@ -622,31 +639,31 @@ function BuzzerBoard() {
   }
   if (!first) {
     return (
-      <Big className="rounded-3xl bg-emerald-600">
-        <p className="text-9xl font-black">🔔 지금 누르세요!</p>
+      <Big className="gap-4 rounded-3xl bg-emerald-600">
+        <p className={`${compact ? 'text-7xl' : 'text-9xl'} font-black`}>🔔 지금 누르세요!</p>
       </Big>
     );
   }
   return (
-    <div className="flex flex-1 flex-col gap-4">
-    <div className="flex flex-1 gap-6">
-      <Big className="rounded-3xl bg-amber-400 text-slate-900">
-        <p className="text-5xl font-bold">🥇 1등</p>
-        <p className="mt-4 text-9xl font-black">{first.name}</p>
-      </Big>
-      {rest.length > 0 && (
-        <ol className="flex w-1/3 flex-col gap-2">
-          {rest.slice(0, 8).map((p) => (
-            <li key={p.rank} className="flex items-center gap-3 rounded-2xl bg-slate-800 px-4 py-3 text-2xl">
-              <span className="w-12 font-black">{p.rank}등</span>
-              <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
-              <span className="font-mono text-lg text-slate-400">+{seconds(p.diffMs)}초</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-    <FoulLine names={z.fouls} />
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 gap-6">
+        <Big className="rounded-3xl bg-amber-400 text-slate-900">
+          <p className={`${compact ? 'text-4xl' : 'text-5xl'} font-bold`}>🥇 1등</p>
+          <p className={`mt-4 ${compact ? 'text-7xl' : 'text-9xl'} font-black`}>{first.name}</p>
+        </Big>
+        {rest.length > 0 && (
+          <ol className="flex w-1/3 flex-col gap-2 overflow-hidden">
+            {rest.slice(0, compact ? 4 : 8).map((p) => (
+              <li key={p.rank} className="flex items-center gap-3 rounded-2xl bg-slate-800 px-4 py-3 text-2xl">
+                <span className="w-12 font-black">{p.rank}등</span>
+                <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
+                <span className="font-mono text-lg text-slate-400">+{seconds(p.diffMs)}초</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      <FoulLine names={z.fouls} />
     </div>
   );
 }
