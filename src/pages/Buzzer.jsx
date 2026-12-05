@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { socket, useStore } from '../lib/socket.js';
 import { createSfx } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
+import BuzzerButton, { useFoul } from '../components/BuzzerButton.jsx';
 
 export default function Buzzer() {
   return (
@@ -20,6 +21,7 @@ function BuzzerGame() {
   const [unlocked, setUnlocked] = useState(false);
   const sfx = useRef(null);
   if (!sfx.current) sfx.current = createSfx('/sounds/victory.mp3');
+  const foulLeft = useFoul('buzzer:foul');
 
   // 서버가 1등으로 판정한 기기에서만 효과음 재생
   useEffect(() => {
@@ -71,25 +73,18 @@ function BuzzerGame() {
     );
   }
 
-  const ready = status === 'ready';
   return (
     <section className="flex flex-1 flex-col items-center justify-center gap-6">
-      <button
-        disabled={!ready}
-        onPointerDown={() => socket.emit('buzzer:press')}
-        className={`aspect-square w-4/5 rounded-full text-4xl font-black shadow-2xl transition select-none ${
-          ready ? 'bg-rose-500 text-white active:scale-95 active:bg-rose-600' : 'bg-slate-700 text-slate-500'
-        }`}
-      >
-        BUZZER
-      </button>
-      <p className="text-slate-300">
-        {ready
-          ? '지금 누르세요!'
-          : status === 'closed'
-            ? `${presses[0]?.name ?? '다른 참가자'} 님이 먼저 눌렀습니다.`
-            : '진행자의 시작 신호를 기다려 주세요.'}
-      </p>
+      <BuzzerButton
+        live={status === 'ready'}
+        foulLeft={foulLeft}
+        onPress={() => socket.emit('buzzer:press')}
+        hint={
+          status === 'closed'
+            ? `${presses[0]?.name ?? '다른 참가자'} 님이 먼저 눌렀어요. 다음 버저를 기다려 주세요`
+            : '진행자가 버저를 열면 눌러요. 미리 누르면 2초 동안 못 눌러요'
+        }
+      />
     </section>
   );
 }

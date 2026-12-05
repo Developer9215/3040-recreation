@@ -23,8 +23,10 @@ export function createScore(ctx) {
 
   const record = (kind, key, delta, note) => {
     const name = kind === 'team' ? key : ctx.profileOf(key).name || '이름 없음';
-    log.push({ id: nextLogId++, at: Date.now(), kind, key, name, delta, note: cleanNote(note), undone: false });
+    const id = nextLogId++;
+    log.push({ id, at: Date.now(), kind, key, name, delta, note: cleanNote(note), undone: false });
     if (log.length > MAX_LOG) log = log.slice(-MAX_LOG);
+    return id;
   };
 
   // kind에 맞는 점수표와 유효한 key인지 확인
@@ -124,15 +126,7 @@ export function createScore(ctx) {
 
       // 기록 하나 되돌리기 (그 점수만큼 빼고, 기록에 되돌림 표시). 다시 누르면 되돌림 취소
       ctx.onAdmin(socket, 'score:undo', (id) => {
-        const entry = log.find((e) => e.id === id);
-        if (!entry) return;
-        const scores = target(entry.kind, entry.key);
-        if (!scores) return;
-        const next = (scores.get(entry.key) ?? 0) + (entry.undone ? entry.delta : -entry.delta);
-        if (!isScore(next)) return;
-        scores.set(entry.key, next);
-        entry.undone = !entry.undone;
-        ctx.broadcast(game);
+        if (toggleUndo(log.find((e) => e.id === id))) ctx.broadcast(game);
       });
 
       ctx.onAdmin(socket, 'score:resetAll', () => {
@@ -151,29 +145,64 @@ export function createScore(ctx) {
         ctx.broadcastAll();
       });
 
-      // 목록에서 삭제: 접속이 끊긴 참가자(다른 브라우저로 다시 들어와 중복된 경우 등) 또는 팀원이 없는 팀
+      // 참가자 목록에서 삭제 (진행자 본인, 중복 접속, 게임에 참가하지 않는 사람 등).
+      // 접속 중인 기기는 이름이 지워져 이름 입력 화면으로 돌아간다(다시 이름을 적으면 새로 참가).
+      const removePlayer = (id) => {
+        if (!ctx.profiles.has(id)) return false;
+        ctx.profiles.delete(id);
+        playerScores.delete(id);
+        ctx.toClient(id).emit('profile:set', { name: '', team: '' });
+        return true;
+      };
+
+      // 목록에서 삭제: 참가자 또는 팀원이 없는 팀
       ctx.onAdmin(socket, 'score:remove', (kind, key) => {
-        if (kind === 'team') {
-          teamScores.delete(key);
-        } else if (kind === 'player' && !ctx.isConnected(key)) {
-          ctx.profiles.delete(key);
-          playerScores.delete(key);
-        } else {
-          return;
-        }
+        if (kind === 'team') teamScores.delete(key);
+        else if (kind !== 'player' || !removePlayer(key)) return;
         ctx.broadcastAll();
+      });
+
+      // 접속이 끊긴 참가자 한꺼번에 삭제
+      ctx.onAdmin(socket, 'score:removeOffline', (ack) => {
+        const ids = [...ctx.profiles.keys()].filter((id) => !ctx.isConnected(id));
+        ids.forEach(removePlayer);
+        ack?.({ ok: true, removed: ids.length });
+        if (ids.length) ctx.broadcastAll();
       });
     },
   };
 
-  /** 점수 하나 더하기 (기록 포함). 범위를 벗어나면 false */
+  /** 기록 하나 되돌리기/되돌림 취소. 바뀌었으면 true */
+  const toggleUndo = (entry) => {
+    if (!entry) return false;
+    const scores = target(entry.kind, entry.key);
+    if (!scores) return false;
+    const next = (scores.get(entry.key) ?? 0) + (entry.undone ? entry.delta : -entry.delta);
+    if (!isScore(next)) return false;
+    scores.set(entry.key, next);
+    entry.undone = !entry.undone;
+    return true;
+  };
+
+  /** 게임 결과 일괄 반영: rows [{ kind, key, total }] → 남긴 기록 id 목록 (points.js) */
+  game.addMany = (rows, note) => rows.map((r) => add(r.kind, r.key, r.total, note)).filter(Boolean);
+
+  /** 일괄 반영 되돌리기: 아직 되돌리지 않은 기록만 되돌린다 */
+  game.undoIds = (ids) => {
+    for (const id of ids) {
+      const entry = log.find((e) => e.id === id);
+      if (entry && !entry.undone) toggleUndo(entry);
+    }
+    ctx.broadcast(game);
+  };
+
+  /** 점수 하나 더하기 (기록 포함). 성공하면 기록 id, 범위를 벗어나면 false */
   const add = (kind, key, delta, note) => {
     const scores = target(kind, key);
     const next = (scores?.get(key) ?? 0) + delta;
     if (!scores || !isScore(delta) || !isScore(next) || delta === 0) return false;
     scores.set(key, next);
-    record(kind, key, delta, note);
-    return true;
+    return record(kind, key, delta, note);
   };
 
   return game;

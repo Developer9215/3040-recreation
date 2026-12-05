@@ -54,3 +54,64 @@ body {
     transform: scale(1);
   }
 }
+
+/* 버저: 퀴즈쇼 버튼 (테두리 + 볼록한 버튼 머리) */
+.buzzer-bezel {
+  border-radius: 9999px;
+  padding: 7%;
+  background: radial-gradient(circle at 50% 30%, #64748b, #1e293b 70%);
+  box-shadow:
+    0 18px 40px rgb(0 0 0 / 0.5),
+    inset 0 2px 3px rgb(255 255 255 / 0.25);
+}
+.buzzer-cap {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  font-weight: 900;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s;
+  touch-action: none;
+}
+.buzzer-cap-live {
+  color: white;
+  text-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+  background: radial-gradient(circle at 35% 28%, #fecdd3, #f43f5e 35%, #be123c 70%, #881337);
+  box-shadow:
+    0 14px 0 #4c0519,
+    0 0 50px rgb(244 63 94 / 0.6);
+}
+.buzzer-cap-live:active {
+  transform: translateY(12px);
+  box-shadow:
+    0 2px 0 #4c0519,
+    0 0 30px rgb(244 63 94 / 0.5);
+}
+.buzzer-cap-off {
+  color: #94a3b8;
+  background: radial-gradient(circle at 35% 28%, #94a3b8, #475569 40%, #334155 75%, #1e293b);
+  box-shadow: 0 14px 0 #0f172a;
+}
+.buzzer-cap-off:active {
+  transform: translateY(12px);
+  box-shadow: 0 2px 0 #0f172a;
+}
+
+/* 부정출발: 흔들기 */
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-10px);
+  }
+  40%,
+  80% {
+    transform: translateX(10px);
+  }
+}

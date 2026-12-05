@@ -19,6 +19,7 @@ import { createReaction } from './games/reaction.js';
 import { createTiming } from './games/timing.js';
 import { createPoll } from './games/poll.js';
 import { createScore } from './games/score.js';
+import { createPoints } from './games/points.js';
 import { createNav } from './games/nav.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,13 +74,24 @@ const ctx = {
   // 소켓마다 볼 수 있는 정보가 달라(가짜 번호, 내 빙고판 등) 개별 뷰를 만들어 보낸다.
   broadcast: (game) => {
     for (const socket of io.sockets.sockets.values()) {
-      socket.emit(`${game.name}:state`, game.view(socket));
+      socket.emit(`${game.name}:state`, viewFor(game, socket));
     }
     save();
   },
   broadcastAll: () => games.forEach(ctx.broadcast),
   gameByName: (name) => games.find((g) => g.name === name),
 };
+
+/** 소켓별 화면 상태. 진행자에게는 점수판 일괄 반영용 결과(result)와 반영 여부를 붙인다 (points.js) */
+function viewFor(game, socket) {
+  const view = game.view(socket);
+  if (socket.data.isAdmin && game.result && view && typeof view === 'object') {
+    const result = game.result();
+    view.result = result;
+    view.resultApplied = ctx.resultApplied(game.name, result);
+  }
+  return view;
+}
 
 const games = [
   createDetective(ctx, { tracksDir: path.join(SOUNDS_DIR, 'tracks') }),
@@ -94,6 +106,7 @@ const games = [
   createPoll(ctx),
   createDraw(ctx),
   createGift(ctx),
+  createPoints(ctx),
   createScore(ctx),
   createNav(ctx),
 ];
@@ -184,7 +197,7 @@ io.on('connection', (socket) => {
       socket.data.pinFails = (socket.data.pinFails ?? 0) + 1;
       if (socket.data.pinFails >= MAX_PIN_FAILS) socket.disconnect(true);
     }
-    if (ok) games.forEach((game) => socket.emit(`${game.name}:state`, game.view(socket)));
+    if (ok) games.forEach((game) => socket.emit(`${game.name}:state`, viewFor(game, socket)));
   });
 
   // 진행자 폰 자동 백업: 지금 상태 받기 / 백업으로 복구

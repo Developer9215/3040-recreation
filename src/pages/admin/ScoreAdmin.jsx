@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
 import { LogRow } from './QuickScore.jsx';
+import { alertDialog, confirmDialog } from '../../components/Dialog.jsx';
 
 const DELTAS = [-10, 10, 20, 50]; // 점수는 10점 단위
 
@@ -44,21 +45,17 @@ export default function ScoreAdmin() {
             id={p.id}
             rank={p.rank}
             score={p.score}
-            label={p.name}
+            label={p.me ? `${p.name} (이 기기)` : p.name}
             sub={p.team || '팀 없음'}
             dim={!p.connected}
             onEditTeam={() => {
               const team = window.prompt(`${p.name} 님의 팀 (비우면 팀 없음)`, p.team);
               if (team !== null) socket.emit('score:setTeam', p.id, team);
             }}
-            // 접속이 끊긴 참가자(다른 브라우저로 다시 들어와 중복된 경우 등)만 삭제 가능
-            onRemove={
-              p.connected
-                ? null
-                : () => window.confirm(`${p.name} 님을 목록에서 삭제할까요?`) && socket.emit('score:remove', 'player', p.id)
-            }
+            onRemove={() => removePlayer(p)}
           />
         ))}
+        <OfflineRemove players={score.players} />
       </section>
 
       <ScoreLog log={score.log ?? []} />
@@ -70,6 +67,37 @@ export default function ScoreAdmin() {
         전체 점수 초기화
       </button>
     </>
+  );
+}
+
+/** 참가자 삭제 (진행자 본인, 중복 접속, 게임에 참가하지 않는 사람 등) */
+async function removePlayer(p) {
+  const lines = [
+    p.connected ? '지금 접속 중이에요. 그 기기는 이름 입력 화면으로 돌아가고, 이름을 다시 적으면 새로 참가해요.' : '접속이 끊긴 참가자예요.',
+    p.score ? `개인 점수 ${p.score}점도 함께 지워져 팀 합산에서 빠져요.` : '',
+  ].filter(Boolean);
+  const ok = await confirmDialog(lines.join('\n'), { title: `${p.name} 님을 목록에서 삭제할까요?`, ok: '삭제', danger: true });
+  if (ok) socket.emit('score:remove', 'player', p.id);
+}
+
+/** 접속이 끊긴 참가자 한꺼번에 삭제 */
+function OfflineRemove({ players }) {
+  const offline = players.filter((p) => !p.connected);
+  if (!offline.length) return null;
+  const run = async () => {
+    const scored = offline.filter((p) => p.score).length;
+    const ok = await confirmDialog(
+      `${offline.map((p) => p.name).join(', ')}${scored ? `\n\n이 중 ${scored}명은 개인 점수가 있어요. 삭제하면 팀 합산에서 빠져요.` : ''}`,
+      { title: `접속이 끊긴 ${offline.length}명을 삭제할까요?`, ok: '모두 삭제', danger: true },
+    );
+    if (!ok) return;
+    const res = await socket.timeout(5000).emitWithAck('score:removeOffline').catch(() => null);
+    if (!res?.ok) alertDialog('삭제하지 못했어요. 다시 눌러 주세요.');
+  };
+  return (
+    <button className="btn-ghost mt-1 text-sm text-rose-200" onClick={run}>
+      🧹 접속이 끊긴 참가자 {offline.length}명 모두 삭제
+    </button>
   );
 }
 

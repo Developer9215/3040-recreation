@@ -1,7 +1,8 @@
 // 양세찬 게임: 다른 사람이 정해 준 '내 제시어'를 나만 모른다. 질문으로 추리해서 폰에 답을 입력해 맞힌다.
 // - 출제자 배정: 참가자마다 다른 참가자 한 명이 랜덤으로 제시어를 정해 준다. 팀전이면 다른 팀 사람이 정한다.
-// - 게임 점수: 내 제시어를 맞히면 +10(팀전도 같음), 내가 정해 준 제시어를 그 사람이 맞히면 나도 +5 (너무 어려운 제시어를 내지 않도록).
-//   점수판 점수는 이 결과를 보고 진행자가 빠른 점수로 직접 준다.
+// - 게임 점수: 내 제시어를 맞히면 +정답 배점(팀전도 같음), 내가 정해 준 제시어를 그 사람이 맞히면 나도 +출제 배점
+//   (기본 10·5, 진행자가 points.js에서 바꿈. 너무 어려운 제시어를 내지 않도록 출제 점수를 준다).
+//   끝나면 진행자가 [점수판에 일괄 반영]으로 점수판에 넣는다(또는 빠른 점수로 직접).
 //   팀전은 출제자가 항상 상대 팀이지만, 맞힌 쪽(10)이 출제 점수(5)보다 커서 승부가 난다.
 //   진행자가 [인정 취소]를 하면 두 점수가 함께 빠지도록, 점수는 따로 쌓지 않고 맞힘 여부와 출제자로 매번 계산한다.
 //   출제자가 이번 판에서 빠져 진행자가 대신 정한 제시어는 출제 점수가 없다. 진행자가 오타만 고친 경우는 원래 출제자 점수로 둔다.
@@ -9,13 +10,12 @@
 // - 정답 판정: 입력한 답을 자동 채점(띄어쓰기·대소문자 무시)하고, 비슷한 답은 진행자가 [정답 인정]한다.
 // 본인의 제시어는 맞히거나 게임이 끝나기 전까지 본인 기기로 절대 보내지 않는다.
 import { assignRanks } from '../util.js';
+import { BOOT } from './points.js';
 
 const MAX_WORD = 20;
 const MIN_PLAYERS = 2;
 const MIN_MINUTES = 1;
 const MAX_MINUTES = 30;
-const WRITE_POINTS = 5; // 출제자 점수
-const SOLVE_POINTS = 10; // 맞힌 사람 점수 (개인전·팀전 같음)
 const clean = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_WORD) : '');
 const answerKey = (v) => v.replace(/\s/g, '').toLowerCase();
 
@@ -71,17 +71,20 @@ export function createGuess(ctx) {
    * 맞힌 사람 +1(팀전 +2), 그 제시어의 출제자(이번 판 참가자일 때) +1.
    */
   const pointsMap = () => {
-    const map = new Map(players.map((p) => [p.id, { points: 0, lastAt: 0 }]));
-    const give = (id, at, points) => {
+    const rule = ctx.pointRule('guess');
+    // solved: 맞힌 수(0/1), wrote: 내가 정해 준 제시어를 맞힌 수
+    const map = new Map(players.map((p) => [p.id, { points: 0, lastAt: 0, solved: 0, wrote: 0 }]));
+    const give = (id, at, points, field) => {
       const e = map.get(id);
       if (!e) return;
       e.points += points;
+      e[field] += 1;
       e.lastAt = Math.max(e.lastAt, at);
     };
     for (const p of players) {
       if (!p.solvedAt) continue;
-      give(p.id, p.solvedAt, SOLVE_POINTS);
-      if (p.writer) give(p.writer, p.solvedAt, WRITE_POINTS);
+      give(p.id, p.solvedAt, rule.solve, 'solved');
+      if (p.writer) give(p.writer, p.solvedAt, rule.write, 'wrote');
     }
     return map;
   };
@@ -99,10 +102,12 @@ export function createGuess(ctx) {
   const teamStandings = (pts) => {
     const groups = new Map();
     for (const p of players) {
-      if (!groups.has(p.teamKey)) groups.set(p.teamKey, { name: p.teamName, isTeam: p.teamKey.startsWith('t:'), members: 0, solved: 0, points: 0, lastAt: 0, key: p.teamKey });
+      if (!groups.has(p.teamKey)) groups.set(p.teamKey, { name: p.teamName, isTeam: p.teamKey.startsWith('t:'), members: 0, solved: 0, wrote: 0, points: 0, lastAt: 0, key: p.teamKey, ids: [] });
       const g = groups.get(p.teamKey);
       const e = pts.get(p.id);
       g.members += 1;
+      g.ids.push(p.id);
+      g.wrote += e.wrote;
       g.points += e.points;
       g.lastAt = Math.max(g.lastAt, e.lastAt);
       if (p.solvedAt) g.solved += 1;
@@ -133,6 +138,31 @@ export function createGuess(ctx) {
 
   const game = {
     name: 'guess',
+
+    /** 점수판 일괄 반영용 결과 (끝난 뒤에만). 팀전에서 팀이 없는 사람은 개인 점수로 */
+    result() {
+      if (state.status !== 'ended' || !players.length) return null;
+      const rule = ctx.pointRule('guess');
+      const pts = pointsMap();
+      const parts = (wrote, solved) => [
+        { label: '출제', count: wrote, points: wrote * rule.write },
+        { label: '정답', count: solved, points: solved * rule.solve },
+      ];
+      const rows =
+        state.mode === 'team'
+          ? teamStandings(pts).map((g) => ({
+              kind: g.isTeam ? 'team' : 'player',
+              key: g.isTeam ? g.name : g.ids[0],
+              name: g.name,
+              parts: parts(g.wrote, g.solved),
+              total: g.points,
+            }))
+          : players
+              .map((p) => ({ p, e: pts.get(p.id) }))
+              .sort((a, b) => b.e.points - a.e.points)
+              .map(({ p, e }) => ({ kind: 'player', key: p.id, name: nameOnly(p.id), parts: parts(e.wrote, e.solved), total: e.points }));
+      return { id: `guess:${BOOT}:${state.round}`, title: '양세찬', rows };
+    },
 
     // 참가 팀이 바뀌면 대기 중 신청에서 대상이 아닌 사람을 뺀다 (진행 중인 판은 그대로)
     onMatchChange() {
@@ -183,11 +213,12 @@ export function createGuess(ctx) {
         },
         // 내가 정해 줘야 하는 제시어
         myWrites: players.filter((p) => p.writer === clientId).map((p) => ({ no: p.no, name: nameOnly(p.id), word: p.word })),
-        teams: teams && teams.map(({ key, lastAt, ...t }) => t),
-        pointRule: { solve: SOLVE_POINTS, write: WRITE_POINTS },
+        teams: teams && teams.map(({ key, lastAt, ids, ...t }) => t),
+        pointRule: ctx.pointRule('guess'),
       };
 
       if (isAdmin) {
+
         view.joinedList = [...joined].map((id) => ({
           id,
           name: ctx.nameOf(id),

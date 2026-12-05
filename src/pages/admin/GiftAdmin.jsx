@@ -11,7 +11,7 @@ const STEPS = [
 export default function GiftAdmin() {
   const gift = useStore('gift');
   if (!gift) return <p className="text-slate-400">불러오는 중…</p>;
-  const { status, showOwner, total, pickedCount, waiting = [], unregistered = [] } = gift;
+  const { status, showOwner, previewHints, total, pickedCount, waiting = [], unregistered = [] } = gift;
 
   return (
     <>
@@ -40,6 +40,17 @@ export default function GiftAdmin() {
             <span className="block text-xs text-slate-400">끄면 보드·참가자 폰에 누구의 선물인지 보이지 않습니다(진행자 화면에는 항상 보임). 언제든 바꿀 수 있어요.</span>
           </span>
         </label>
+        {status === 'collect' && (
+          <label className="flex items-center gap-3 rounded-xl bg-slate-900 p-3">
+            <input type="checkbox" className="h-6 w-6" checked={previewHints} onChange={(e) => socket.emit('gift:previewHints', e.target.checked)} />
+            <span>
+              <span className="block font-bold">등록 중에도 힌트 목록 보이기</span>
+              <span className="block text-xs text-slate-400">
+                끄면(기본) 힌트 받는 동안 보드·참가자 폰에 다른 사람의 힌트와 목록이 보이지 않고 개수만 보입니다. 누가 방금 적었는지로 선물 주인을 짐작하지 못하게 해요. [② 고르기]부터는 항상 보입니다.
+              </span>
+            </span>
+          </label>
+        )}
         <p className="text-center font-bold">
           선물 {total}개 · 고른 선물 {pickedCount}개 · 남은 사람 {waiting.length}명
         </p>

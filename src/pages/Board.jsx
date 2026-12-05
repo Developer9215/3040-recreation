@@ -131,6 +131,16 @@ function Waiting({ text, sub }) {
   );
 }
 
+/** 부정출발한 사람 (버저·줄줄이 말해요). key를 바꿔 새 이름이 생길 때마다 흔든다 */
+function FoulLine({ names }) {
+  if (!names?.length) return null;
+  return (
+    <p key={names.join(',')} className="animate-[shake_0.4s_ease-in-out] text-center text-4xl font-black text-rose-400">
+      🚫 부정출발! {names.join(', ')} <span className="text-2xl text-slate-400">— 2초 동안 버저 정지</span>
+    </p>
+  );
+}
+
 /** 큰 순위표. rows: [{ rank, label, value, highlight, dim }] */
 function BigRank({ rows, limit = 10 }) {
   const medal = ['🥇', '🥈', '🥉'];
@@ -372,6 +382,40 @@ function GuessBoard() {
 }
 
 // ---------------------------------------------------------------- 그림 맞히기
+/** 결과표: 출제 점수(개수) / 정답 점수(개수) / 합계. 팀전은 그린 사람 점수가 없어 정답만 */
+function SketchResultTable({ standings, team }) {
+  const medal = ['🥇', '🥈', '🥉'];
+  const cell = (points, count) => (
+    <>
+      {points}점 <span className="text-xl opacity-60">({count}개)</span>
+    </>
+  );
+  return (
+    <table className="w-full border-separate border-spacing-y-2 text-3xl">
+      <thead>
+        <tr className="text-xl text-slate-400">
+          <th className="w-20" />
+          <th className="text-left">{team ? '팀' : '이름'}</th>
+          {!team && <th className="w-56">✏️ 출제</th>}
+          <th className="w-56">🎯 정답</th>
+          <th className="w-40">합계</th>
+        </tr>
+      </thead>
+      <tbody>
+        {standings.slice(0, 8).map((x, i) => (
+          <tr key={i} className={x.rank === 1 ? 'bg-amber-400 text-slate-900' : 'bg-slate-800'}>
+            <td className="rounded-l-2xl py-3 text-center font-black">{medal[x.rank - 1] ?? `${x.rank}등`}</td>
+            <td className="max-w-0 truncate font-black">{x.name}</td>
+            {!team && <td className="text-center font-bold">{cell(x.drawPoints, x.drawn)}</td>}
+            <td className="text-center font-bold">{cell(x.solvePoints, x.solved)}</td>
+            <td className="rounded-r-2xl text-center font-mono font-black">{x.points}점</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function SketchBoard() {
   const s = useStore('sketch');
   const drawing = s?.status === 'drawing';
@@ -392,7 +436,7 @@ function SketchBoard() {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-6">
         <p className="text-center text-6xl font-black text-amber-300">🏁 그림 맞히기 결과</p>
-        <BigRank rows={rows} limit={8} />
+        <SketchResultTable standings={s.standings} team={team} />
       </div>
     );
   }
@@ -465,12 +509,15 @@ function RelayBoard() {
       <RulesView
         path="/relay"
         footer={
+          <div className="flex flex-col items-center gap-3">
+          <FoulLine names={r.fouls} />
           <div className="flex flex-wrap justify-center gap-3">
             {r.teams.map((t) => (
               <span key={t.name} className="rounded-2xl bg-slate-800 px-6 py-2 text-3xl font-bold text-slate-100">
                 {t.name} <span className="text-slate-400">{t.size}명</span>
               </span>
             ))}
+          </div>
           </div>
         }
       />
@@ -508,6 +555,7 @@ function RelayBoard() {
           )}
         </div>
       )}
+      {status !== 'open' && <FoulLine names={r.fouls} />}
       {status === 'done' && winner && <Confetti />}
     </div>
   );
@@ -563,7 +611,15 @@ function BuzzerBoard() {
   const z = useStore('buzzer');
   if (!z) return null;
   const [first, ...rest] = z.presses;
-  if (z.status === 'locked') return <Waiting text="잠시 기다려 주세요" sub="진행자가 버저를 열면 누를 수 있어요" />;
+  if (z.status === 'locked') {
+    return (
+      <Big className="gap-8">
+        <p className="text-6xl font-black">잠시 기다려 주세요</p>
+        <p className="text-3xl text-slate-400">진행자가 버저를 열면 누를 수 있어요 · 미리 누르면 2초 동안 정지!</p>
+        <FoulLine names={z.fouls} />
+      </Big>
+    );
+  }
   if (!first) {
     return (
       <Big className="rounded-3xl bg-emerald-600">
@@ -572,6 +628,7 @@ function BuzzerBoard() {
     );
   }
   return (
+    <div className="flex flex-1 flex-col gap-4">
     <div className="flex flex-1 gap-6">
       <Big className="rounded-3xl bg-amber-400 text-slate-900">
         <p className="text-5xl font-bold">🥇 1등</p>
@@ -588,6 +645,8 @@ function BuzzerBoard() {
           ))}
         </ol>
       )}
+    </div>
+    <FoulLine names={z.fouls} />
     </div>
   );
 }
@@ -810,11 +869,32 @@ function DrawBoard() {
 const POP_MS = 7000; // 방금 고른 선물을 크게 보여 주는 시간
 
 /** 선물교환식: 힌트 카드를 모두 펼쳐 두고, 누가 고르면 '7번 선물 → 김철수'를 크게 띄운다 */
+/** 힌트 받는 중: 힌트·목록은 숨기고 등록된 개수만 선물 상자로 보여 준다 */
+function GiftCollecting({ total }) {
+  const size = total <= 12 ? 'text-8xl' : total <= 30 ? 'text-6xl' : 'text-4xl';
+  return (
+    <Big className="gap-8">
+      <p className="text-6xl font-black">🎀 선물 힌트를 받고 있어요</p>
+      <p className="text-3xl text-slate-300">폰의 [선물교환식] 화면에서 내 선물의 힌트를 적어 주세요</p>
+      <div className="flex max-w-5xl flex-wrap justify-center gap-3">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`${size} animate-[pop-in_0.5s_ease-out]`}>
+            🎁
+          </span>
+        ))}
+      </div>
+      <p className="text-4xl font-black text-amber-300">등록된 선물 {total}개</p>
+      <p className="text-2xl text-slate-400">🤫 힌트는 모두 등록한 뒤에 공개돼요</p>
+    </Big>
+  );
+}
+
 function GiftBoard() {
   const g = useStore('gift');
   const now = useNow(g?.status === 'pick', 500);
   const [closedAt, setClosedAt] = useState(null); // 탭해서 닫은 카드(고른 시각)
   if (!g) return null;
+  if (g.listHidden) return <GiftCollecting total={g.total} />;
   if (!g.gifts.length) return <Waiting text="🎀 선물 힌트를 받고 있어요" sub="폰에서 [선물교환식] 화면을 열고 내 선물의 힌트를 적어 주세요" />;
   const latest = g.gifts.filter((x) => x.pickedAt).sort((a, b) => b.pickedAt - a.pickedAt)[0];
   const pop = g.status === 'pick' && latest && now - latest.pickedAt < POP_MS && closedAt !== latest.pickedAt;

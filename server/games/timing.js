@@ -1,5 +1,6 @@
 // 미니게임 '감으로 초 맞히기': 타이머가 가려진 상태에서 목표 시간(예: 10초)에 가장 가깝게 멈춘 사람이 이긴다.
 import { assignRanks } from '../util.js';
+import { BOOT, rankRows } from './points.js';
 
 const COUNTDOWN_MS = 3000;
 const MIN_TARGET = 3;
@@ -28,6 +29,13 @@ export function createTiming(ctx) {
 
   const game = {
     name: 'timing',
+
+    /** 점수판 일괄 반영용 결과: 순위 배점 (끝난 뒤에만) */
+    result() {
+      if (state.status !== 'ended' || !records.size) return null;
+      const list = ranking().map((r) => ({ rank: r.rank, kind: 'player', key: r.id, name: ctx.profileOf(r.id).name || r.name }));
+      return { id: `timing:${BOOT}:${state.round}`, title: '초 맞히기', rows: rankRows(list, ctx.pointRule('timing').ranks) };
+    },
 
 
     view(socket) {

@@ -1,6 +1,7 @@
 // 미니게임 '반응속도 대결': 화면이 초록색으로 바뀐 뒤 가장 빨리 터치한 사람이 이긴다.
 // 바뀌기 전에 누르면 실격. 반응 시간은 각 기기에서 재서 보내므로(신호 수신 → 터치) 통신 지연의 영향을 받지 않는다.
 import { assignRanks } from '../util.js';
+import { BOOT, rankRows } from './points.js';
 
 const MIN_WAIT_MS = 2000; // 시작 후 초록색으로 바뀌기까지의 무작위 대기 범위
 const MAX_WAIT_MS = 6000;
@@ -23,7 +24,12 @@ export function createReaction(ctx) {
   const game = {
     name: 'reaction',
 
-    // 점수판 반영용 결과 (실격 제외)
+    /** 점수판 일괄 반영용 결과: 순위 배점 (끝난 뒤에만, 실격 제외) */
+    result() {
+      if (state.status !== 'ended' || !results.size) return null;
+      const list = ranking().map((r) => ({ rank: r.rank, kind: 'player', key: r.id, name: ctx.profileOf(r.id).name || r.name }));
+      return { id: `reaction:${BOOT}:${state.round}`, title: '반응속도', rows: rankRows(list, ctx.pointRule('reaction').ranks) };
+    },
 
     view(socket) {
       const ended = state.status === 'ended';

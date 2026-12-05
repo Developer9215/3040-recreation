@@ -1,4 +1,5 @@
 // 모바일 디지털 빙고 (5x5)
+import { rankRows } from './points.js';
 
 const SIZE = 5;
 const range = [...Array(SIZE).keys()];
@@ -31,6 +32,13 @@ export function createBingo(ctx) {
 
   const game = {
     name: 'bingo',
+
+    /** 점수판 일괄 반영용 결과: [빙고!] 외친 순서대로 순위 배점 (외친 사람이 있으면) */
+    result() {
+      if (!shouts.length) return null;
+      const list = shouts.map((s, i) => ({ rank: i + 1, kind: 'player', key: s.clientId, name: ctx.profileOf(s.clientId).name || '이름 없음' }));
+      return { id: `bingo:${state.gameId}`, title: '빙고', rows: rankRows(list, ctx.pointRule('bingo').ranks) };
+    },
 
     // 서버 재시작 대비 저장/복구
     snapshot: () => ({ state, boards: [...boards], shouts }),

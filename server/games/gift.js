@@ -4,6 +4,8 @@
 // - 선물을 등록한 사람만 한 번 고를 수 있고, 자기 선물은 고를 수 없다. 가장 먼저 고른 사람이 가져간다.
 // - 마지막 한 사람에게 자기 선물만 남게 되는 선택은 막는다(남은 선물 수 = 아직 안 고른 사람 수가 항상 같으므로 이 경우만 막으면 된다).
 // - 보낸 사람 공개 여부는 진행자가 정한다. 비공개면 참가자·보드에는 보낸 사람을 보내지 않는다(진행자에게는 항상 보임).
+// - 힌트 받기 단계에서는 다른 사람의 힌트·목록을 참가자·보드에 보내지 않는다(등록 개수만). 방금 폰을 만진 사람이 누구인지로
+//   선물 주인을 짐작하지 못하게 하려는 것. 진행자가 [등록 중에도 힌트 보이기]를 켜면 보인다. 고르기 단계부터는 항상 보인다.
 // 서버를 다시 켜도 힌트·고른 결과가 남도록 저장한다(진행자 폰 자동 백업에도 포함).
 
 const STATUSES = ['collect', 'pick', 'done'];
@@ -12,7 +14,7 @@ const MAX_GIFTS = 100;
 const clean = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_HINT) : '');
 
 export function createGift(ctx) {
-  const state = { status: 'collect', showOwner: false };
+  const state = { status: 'collect', showOwner: false, previewHints: false };
   // 보낸 사람 clientId -> { no, hint, pickedBy, pickedAt }. 한 사람당 선물 하나.
   const gifts = new Map();
   let nextNo = 1; // 지운 번호는 다시 쓰지 않는다(이미 선물에 붙여 둔 번호와 헷갈리지 않게)
@@ -50,6 +52,7 @@ export function createGift(ctx) {
     restore(data) {
       state.status = STATUSES.includes(data.status) ? data.status : 'collect';
       state.showOwner = !!data.showOwner;
+      state.previewHints = !!data.previewHints;
       gifts.clear();
       for (const e of Array.isArray(data.gifts) ? data.gifts.slice(0, MAX_GIFTS) : []) {
         const [id, g] = Array.isArray(e) ? e : [];
@@ -65,19 +68,24 @@ export function createGift(ctx) {
       const mine = gifts.get(clientId);
       const myPick = pickedGiftOf(clientId);
       const owner = state.showOwner || isAdmin;
+      // 힌트 받기 중에는 목록을 숨긴다(내 선물만). 진행자에게는 항상 보임
+      const listHidden = state.status === 'collect' && !state.previewHints && !isAdmin;
       const view = {
         ...state,
+        listHidden,
         total: gifts.size,
         pickedCount: [...gifts.values()].filter((g) => g.pickedBy).length,
-        gifts: sorted().map(([id, g]) => ({
-          no: g.no,
-          hint: g.hint,
-          owner: owner ? nameOnly(id) : null,
-          picker: g.pickedBy ? nameOnly(g.pickedBy) : null,
-          pickedAt: g.pickedAt,
-          mine: id === clientId,
-          pickedByMe: g.pickedBy === clientId,
-        })),
+        gifts: sorted()
+          .filter(([id]) => !listHidden || id === clientId)
+          .map(([id, g]) => ({
+            no: g.no,
+            hint: g.hint,
+            owner: owner ? nameOnly(id) : null,
+            picker: g.pickedBy ? nameOnly(g.pickedBy) : null,
+            pickedAt: g.pickedAt,
+            mine: id === clientId,
+            pickedByMe: g.pickedBy === clientId,
+          })),
         me: {
           no: mine?.no ?? null,
           hint: mine?.hint ?? '',
@@ -144,6 +152,11 @@ export function createGift(ctx) {
         ctx.broadcast(game);
       });
 
+      ctx.onAdmin(socket, 'gift:previewHints', (on) => {
+        state.previewHints = !!on;
+        ctx.broadcast(game);
+      });
+
       // 진행자가 대신 골라 주기 (폰이 없거나 조작이 어려운 분)
       ctx.onAdmin(socket, 'gift:assign', (no, pickerId, ack) => {
         const error = pickError(pickerId, no);
@@ -182,7 +195,7 @@ export function createGift(ctx) {
       ctx.onAdmin(socket, 'gift:reset', () => {
         gifts.clear();
         nextNo = 1;
-        Object.assign(state, { status: 'collect', showOwner: false });
+        Object.assign(state, { status: 'collect', showOwner: false, previewHints: false });
         ctx.broadcast(game);
       });
     },

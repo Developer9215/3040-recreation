@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
 import RankList from '../../components/RankList.jsx';
 import SketchCanvas from '../../components/SketchCanvas.jsx';
-import { useNow } from '../Sketch.jsx';
-import ScoreHint from './ScoreHint.jsx';
+import { sketchScoreText, useNow } from '../Sketch.jsx';
+import ResultApply from './ResultApply.jsx';
 
 const MODES = [
-  { id: 'solo', label: '개인전', desc: '그린 사람 말고 모두가 맞힙니다. 가장 먼저 맞힌 사람 +10점, 그린 사람도 +5점.' },
-  { id: 'team', label: '팀전', desc: '팀이 번갈아 그리고, 그린 사람의 팀원만 맞힐 수 있습니다. 맞히면 그 팀 +10점.' },
+  { id: 'solo', label: '개인전', desc: (r) => `그린 사람 말고 모두가 맞힙니다. 가장 먼저 맞힌 사람 +${r.solve}점, 그린 사람도 +${r.draw}점.` },
+  { id: 'team', label: '팀전', desc: (r) => `팀이 번갈아 그리고, 그린 사람의 팀원만 맞힐 수 있습니다. 맞히면 그 팀 +${r.solve}점.` },
 ];
 const SECONDS = [60, 90, 120];
 const STATUS = {
@@ -46,7 +46,7 @@ export default function SketchAdmin() {
           <section className="card flex flex-col gap-3">
             <h2 className="font-bold">방식</h2>
             <Pick options={MODES.map((m) => [m.id, m.label])} value={mode} onChange={setMode} />
-            <p className="text-sm text-slate-400">{MODES.find((m) => m.id === mode).desc}</p>
+            <p className="text-sm text-slate-400">{MODES.find((m) => m.id === mode).desc(game.pointRule)}</p>
             <h2 className="font-bold">한 차례 제한 시간</h2>
             <Pick options={SECONDS.map((s) => [s, `${s}초`])} value={seconds} onChange={setSeconds} />
             <p className="text-xs text-slate-400">힌트는 처음에는 없고, 시간의 1/4이 지나면 글자 수, 3/4이 지나면 초성이 나옵니다.</p>
@@ -56,6 +56,7 @@ export default function SketchAdmin() {
               총 {game.joinedCount * perPerson}차례 · 제시어 파일에 {game.words}개 (content/sketch-words.txt). 그리는 사람이 직접 정할 수도 있습니다.
             </p>
           </section>
+          <ResultApply game="sketch" compact />
           <JoinedList list={game.joinedList ?? []} />
           <button
             className="btn bg-emerald-600 py-5 text-lg"
@@ -218,6 +219,7 @@ function Standings({ game, live }) {
         rows={game.standings.map((s) => ({
           rank: s.rank,
           label: team && s.isTeam ? `${s.name} (${s.members}명)` : s.name,
+          sub: live ? null : sketchScoreText(s, team),
           value: `${s.points}점`,
           highlight: !live && s.rank === 1,
         }))}
@@ -226,12 +228,12 @@ function Standings({ game, live }) {
   );
 }
 
-/** 결과 + 점수 주기 안내 */
+/** 결과 + 점수판 일괄 반영 */
 function EndedPanel({ game }) {
   return (
     <>
       <Standings game={game} />
-      <ScoreHint />
+      <ResultApply game="sketch" />
     </>
   );
 }

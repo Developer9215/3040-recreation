@@ -36,7 +36,7 @@ function Game() {
           <p>① 다른 참가자 한 명이 내 제시어를 정해 줍니다. 나는 다른 누군가의 제시어를 정해 줍니다.</p>
           <p className="mt-2">② 내 화면에는 내 제시어만 가려지고, 다른 사람들의 제시어는 보입니다.</p>
           <p className="mt-2">③ 예/아니오 질문으로 추리해서, 알 것 같으면 폰에 답을 입력하세요.</p>
-          <p className="mt-2 font-bold text-amber-200">🏅 맞히면 +10점, 내가 정해 준 제시어를 그 사람이 맞혀도 나에게 +5점!</p>
+          <p className="mt-2 font-bold text-amber-200">🏅 맞히면 +{game.pointRule.solve}점, 내가 정해 준 제시어를 그 사람이 맞혀도 나에게 +{game.pointRule.write}점!</p>
         </div>
       </Center>
     );
@@ -64,7 +64,7 @@ function Writing({ game }) {
   return (
     <>
       {game.myWrites.length > 0 ? (
-        game.myWrites.map((w) => <WriteCard key={`${game.round}-${w.no}`} target={w} />)
+        game.myWrites.map((w) => <WriteCard key={`${game.round}-${w.no}`} target={w} writePoints={game.pointRule.write} />)
       ) : (
         <p className="card text-slate-300">이번 판에는 내가 정해 줄 제시어가 없어요.</p>
       )}
@@ -75,7 +75,7 @@ function Writing({ game }) {
   );
 }
 
-function WriteCard({ target }) {
+function WriteCard({ target, writePoints }) {
   const [value, setValue] = useState(target.word);
   const [error, setError] = useState('');
   const saved = target.word && value.trim() === target.word;
@@ -95,7 +95,7 @@ function WriteCard({ target }) {
         {target.name}님에게만 보이지 않습니다. 사람·동물·물건·음식처럼 질문으로 맞힐 수 있는 것으로 정해 주세요.
       </p>
       <p className="rounded-lg bg-amber-900/40 p-2 text-sm text-amber-100">
-        🏅 {target.name}님이 맞히면 <b>나도 +5점</b>! 너무 어려운 제시어는 나에게도 손해예요.
+        🏅 {target.name}님이 맞히면 <b>나도 +{writePoints}점</b>! 너무 어려운 제시어는 나에게도 손해예요.
       </p>
       <input
         className="input text-lg"
@@ -135,7 +135,7 @@ function Playing({ game }) {
         </p>
       )}
       <MyCard key={game.round} game={game} />
-      {game.teams && <TeamProgress teams={game.teams} />}
+      {game.teams && <TeamProgress teams={game.teams} rule={game.pointRule} />}
       <Board game={game} />
     </>
   );
@@ -208,10 +208,10 @@ function MyPoints({ me, className = '' }) {
   );
 }
 
-function TeamProgress({ teams }) {
+function TeamProgress({ teams, rule }) {
   return (
     <section className="card flex flex-col gap-1">
-      <h2 className="text-sm font-bold text-slate-300">팀 점수 (맞힌 사람 +10, 출제자 +5)</h2>
+      <h2 className="text-sm font-bold text-slate-300">팀 점수 (맞힌 사람 +{rule.solve}, 출제자 +{rule.write})</h2>
       {teams.map((t) => (
         <div key={t.name} className="flex items-center gap-3">
           <span className="w-6 shrink-0 text-center text-sm text-slate-400">{t.rank}</span>

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { serverNow, socket, useStore } from '../../lib/socket.js';
 import RankList from '../../components/RankList.jsx';
-import ScoreHint from './ScoreHint.jsx';
+import ResultApply from './ResultApply.jsx';
 
 const MODES = [
   { id: 'solo', label: '개인전', desc: '점수 순으로 순위를 매기고, 같으면 먼저 맞힌 사람이 앞섭니다. 모두 맞히거나 [종료]를 누르면 끝납니다.' },
   { id: 'team', label: '팀전', desc: '제한 시간 안에 팀원들이 얻은 점수 합으로 승패를 정합니다. 같으면 그 점수에 먼저 도달한 팀이 이깁니다.' },
 ];
-const scoreRule = (mode) =>
-  `게임 점수: 맞힌 사람 +10점, 그 제시어를 정해 준 사람도 +5점. [인정 취소]하면 두 점수가 함께 빠집니다.` +
-  (mode === 'team' ? ' (팀전은 출제자가 상대 팀이라, 맞힌 팀 +10 · 출제한 팀 +5)' : '');
+const scoreRule = (mode, r) =>
+  `게임 점수: 맞힌 사람 +${r.solve}점, 그 제시어를 정해 준 사람도 +${r.write}점. [인정 취소]하면 두 점수가 함께 빠집니다.` +
+  (mode === 'team' ? ` (팀전은 출제자가 상대 팀이라, 맞힌 팀 +${r.solve} · 출제한 팀 +${r.write})` : '');
 const MINUTE_PRESETS = [3, 5, 7, 10];
 const STATUS = { idle: '참가 대기 중', writing: '🖊 제시어 정하는 중', playing: '🟢 진행 중', ended: '⏹ 종료 — 결과 공개됨' };
 
@@ -50,7 +50,7 @@ export default function GuessAdmin() {
               ))}
             </div>
             <p className="text-sm text-slate-400">{MODES.find((m) => m.id === mode).desc}</p>
-            <p className="text-sm text-amber-200">🏅 {scoreRule(mode)}</p>
+            <p className="text-sm text-amber-200">🏅 {scoreRule(mode, game.pointRule)}</p>
             {mode === 'team' && (
               <>
                 <h2 className="font-bold">제한 시간(분)</h2>
@@ -80,6 +80,7 @@ export default function GuessAdmin() {
               </>
             )}
           </section>
+          <ResultApply game="guess" compact />
           <JoinedList list={game.joinedList ?? []} />
           <button className="btn bg-emerald-600 py-5 text-lg" disabled={game.joinedCount < 2} onClick={begin}>
             🎲 출제자 배정하고 제시어 받기 ({game.joinedCount}명)
@@ -122,7 +123,7 @@ export default function GuessAdmin() {
       {game.status === 'ended' && (
         <>
           <Results game={game} />
-          <ScoreHint />
+          <ResultApply game="guess" />
           <PlayerTable game={game} />
         </>
       )}

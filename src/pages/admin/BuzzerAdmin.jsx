@@ -26,6 +26,7 @@ export default function BuzzerAdmin() {
         {round > 0 && `${round}라운드 · `}
         {label}
       </p>
+      {buzzer.fouls?.length > 0 && <p className="text-center text-sm font-bold text-rose-300">🚫 부정출발(2초 정지): {buzzer.fouls.join(', ')}</p>}
 
       <section className="card flex flex-col gap-2">
         <h2 className="font-bold">선착순 기록 (최초 입력 후 2초간)</h2>

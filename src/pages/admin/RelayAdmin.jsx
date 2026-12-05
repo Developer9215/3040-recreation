@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
+import ResultApply from './ResultApply.jsx';
 
 
 const STATUS = {
@@ -44,6 +45,7 @@ function Live({ relay }) {
       {/* 문제가 바뀌면(round) 체크 표시를 새로 시작 */}
       {question.answer && <Answers key={relay.round} answer={question.answer} />}
       {status === 'open' && lastFail && <p className="text-sm text-rose-300">방금 땡!: {lastFail} — 버저가 다시 열렸습니다 (모든 팀 가능)</p>}
+      {status !== 'open' && relay.fouls?.length > 0 && <p className="text-sm font-bold text-rose-300">🚫 부정출발(2초 정지): {relay.fouls.join(', ')}</p>}
 
       {status === 'open' && (
         <>
@@ -138,7 +140,7 @@ function Done({ relay }) {
   return (
     <>
       <p className="rounded-xl bg-emerald-700 p-4 text-center text-2xl font-black">🏆 {winner} 성공!</p>
-      <p className="text-center text-sm text-amber-200">점수는 위 ⚡ 빠른 점수에서 {winner}을(를) 눌러 주세요.</p>
+      <ResultApply game="relay" />
       <button className="text-sm text-slate-400 underline" onClick={() => socket.emit('relay:back')}>
         ↶ 성공 취소 (다시 도전 중으로)
       </button>

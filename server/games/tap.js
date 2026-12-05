@@ -2,6 +2,7 @@
 // 터치 횟수는 각 기기에서 세어 누적값을 보내고, 서버는 시간/속도 범위를 벗어난 값을 걸러낸다.
 // 여러 손가락 동시 터치는 허용한다.
 import { assignRanks } from '../util.js';
+import { BOOT, rankRows } from './points.js';
 
 const COUNTDOWN_MS = 3000; // 시작 버튼 후 카운트다운
 const GRACE_MS = 500; // 종료 직후 도착하는 마지막 누적값을 받아 주는 시간
@@ -59,6 +60,13 @@ export function createTap(ctx) {
 
   const game = {
     name: 'tap',
+
+    /** 점수판 일괄 반영용 결과: 순위 배점 (끝난 뒤에만). 팀전은 팀 점수, 팀이 없는 사람은 개인 점수 */
+    result() {
+      if (state.status !== 'ended' || !counts.size) return null;
+      const list = entries().map((e) => ({ rank: e.rank, kind: e.isTeam ? 'team' : 'player', key: e.isTeam ? e.name : e.ids[0], name: e.name }));
+      return { id: `tap:${BOOT}:${state.round}`, title: '터치 대결', rows: rankRows(list, ctx.pointRule('tap').ranks) };
+    },
     onMatchChange() {
       if (state.status !== 'running') for (const id of counts.keys()) if (!ctx.canPlay(id)) counts.delete(id);
     },

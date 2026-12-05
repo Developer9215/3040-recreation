@@ -1,20 +1,20 @@
 // 그림 맞히기: 한 명이 폰에 제시어를 그리면 공용 보드와 모든 폰에 실시간으로 그려지고, 나머지는 폰에 답을 입력해 맞힌다.
 // - 차례: 참가자가 돌아가며 그린다(팀전이면 팀이 번갈아 가며). 그리는 사람은 제시어 후보 3개 중 하나를 고르거나 직접 입력한다.
 // - 정답: 띄어쓰기·대소문자를 무시하고 자동 채점, 비슷한 답은 진행자가 [정답 인정]. 가장 먼저 맞힌 사람이 나오면 그 차례가 끝난다.
-// - 게임 점수: 개인전은 맞힌 사람 +10, 그린 사람 +5. 팀전은 그린 사람의 팀원만 맞힐 수 있고 맞히면 그 팀 +10.
-//   이 점수로 순위를 정하고, 점수판 점수는 결과를 보고 진행자가 빠른 점수로 직접 준다.
+// - 게임 점수: 개인전은 맞힌 사람 +정답 배점, 그린 사람 +출제 배점(기본 10·5). 팀전은 그린 사람의 팀원만 맞힐 수 있고
+//   맞히면 그 팀 +정답 배점. 배점은 진행자가 정하고(points.js), 맞힌·그린 횟수만 세어 두었다가 배점으로 계산한다.
+//   이 점수로 순위를 정하고, 끝나면 진행자가 [점수판에 일괄 반영]으로 점수판에 넣는다(또는 빠른 점수로 직접).
 // - 힌트: 처음에는 없고, 제한 시간의 1/4이 지나면 글자 수, 3/4이 지나면 초성을 보여 준다.
 // 제시어는 그리는 사람과 진행자에게만 보내고, 차례가 끝나기 전까지 다른 기기(공용 보드 포함)로 보내지 않는다.
 // 그림 선은 상태(view)와 따로 sketch:draw 이벤트로 바로 전달하고, 화면을 새로 연 기기는 sketch:sync로 전체를 받는다.
 import { readFileSync } from 'node:fs';
 import { assignRanks } from '../util.js';
+import { BOOT } from './points.js';
 
 const MIN_PLAYERS = 2;
 const MAX_WORD = 20;
 const SECONDS = [60, 90, 120];
 const CHOICES = 3;
-const SOLVE_POINTS = 10; // 맞힌 사람(팀전은 그 팀) 게임 점수
-const DRAW_POINTS = 5; // 개인전에서 그린 사람 게임 점수
 const MAX_FEED = 30;
 const MAX_STROKES = 3000;
 const MAX_POINTS = 60000; // 한 차례 전체 좌표 수 상한
@@ -100,7 +100,7 @@ export function createSketch(ctx, { wordsFile }) {
   // status: idle(참가 대기) | choosing(그릴 사람이 제시어 고르는 중) | drawing | reveal(정답 공개) | ended
   const state = { round: 0, status: 'idle', mode: 'solo', seconds: 90, perPerson: 1 };
   const joined = new Set();
-  let players = []; // { id, teamKey, teamName, points, solved }
+  let players = []; // { id, teamKey, teamName, solved(맞힌 횟수), drawn(내 그림을 누가 맞힌 횟수) }
   let order = []; // 그리는 사람 id 순서
   let turnIndex = -1;
   let turn = null; // { no, drawer, choices, word, startAt, endAt, hint, solver, solvedBy, strokes, points, endedBy }
@@ -138,19 +138,32 @@ export function createSketch(ctx, { wordsFile }) {
     return picked;
   };
 
+  // 배점(진행자 설정)으로 점수 계산. 팀전은 그린 사람 점수 없음
+  const rule = () => ctx.pointRule('sketch');
+  const breakdown = (solved, drawn) => {
+    const r = rule();
+    const solvePoints = solved * r.solve;
+    const drawPoints = isTeam() ? 0 : drawn * r.draw;
+    return { solved, drawn: isTeam() ? 0 : drawn, solvePoints, drawPoints, points: solvePoints + drawPoints };
+  };
+  const pointsOf = (p) => breakdown(p.solved, p.drawn).points;
+
   const standings = () => {
     if (isTeam()) {
       const groups = new Map();
       for (const p of players) {
-        if (!groups.has(p.teamKey)) groups.set(p.teamKey, { key: p.teamKey, name: p.teamName, isTeam: p.teamKey.startsWith('t:'), members: 0, points: 0 });
+        if (!groups.has(p.teamKey)) groups.set(p.teamKey, { key: p.teamKey, name: p.teamName, isTeam: p.teamKey.startsWith('t:'), members: 0, solved: 0, ids: [] });
         const g = groups.get(p.teamKey);
         g.members += 1;
-        g.points += p.points;
+        g.solved += p.solved;
+        g.ids.push(p.id);
       }
-      const list = [...groups.values()].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ko'));
+      const list = [...groups.values()].map((g) => ({ ...g, ...breakdown(g.solved, 0) })).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ko'));
       return assignRanks(list, (g) => g.points);
     }
-    const list = players.map((p) => ({ id: p.id, name: nameOnly(p.id), points: p.points })).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ko'));
+    const list = players
+      .map((p) => ({ id: p.id, name: nameOnly(p.id), ...breakdown(p.solved, p.drawn) }))
+      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ko'));
     return assignRanks(list, (p) => p.points);
   };
 
@@ -214,19 +227,29 @@ export function createSketch(ctx, { wordsFile }) {
   const solve = (id, by) => {
     turn.solver = id;
     turn.solvedBy = by;
-    const p = playerOf(id);
-    p.points += SOLVE_POINTS;
-    p.solved += 1;
-    if (!isTeam()) {
-      const drawer = playerOf(turn.drawer);
-      if (drawer) drawer.points += DRAW_POINTS;
-    }
+    playerOf(id).solved += 1;
+    const drawer = playerOf(turn.drawer);
+    if (drawer) drawer.drawn += 1;
     feed.push({ id, name: nameOnly(id), text: '', correct: true });
     endTurn('solved');
   };
 
   const game = {
     name: 'sketch',
+
+    /** 점수판 일괄 반영용 결과 (끝난 뒤에만). 팀전에서 팀이 없는 사람은 개인 점수로 */
+    result() {
+      if (state.status !== 'ended' || !players.length) return null;
+      const rows = standings().map((s) => {
+        const parts = [];
+        if (!isTeam()) parts.push({ label: '출제', count: s.drawn, points: s.drawPoints });
+        parts.push({ label: '정답', count: s.solved, points: s.solvePoints });
+        const kind = isTeam() && s.isTeam ? 'team' : 'player';
+        const key = kind === 'team' ? s.name : (s.id ?? s.ids[0]);
+        return { kind, key, name: s.name, parts, total: s.points };
+      });
+      return { id: `sketch:${BOOT}:${state.round}`, title: '그림 맞히기', rows };
+    },
 
     onMatchChange() {
       if (state.status === 'idle') for (const id of joined) if (!ctx.canPlay(id)) joined.delete(id);
@@ -263,9 +286,10 @@ export function createSketch(ctx, { wordsFile }) {
           endedBy: turn.endedBy,
         },
         feed: feed.slice(-MAX_FEED).map(({ id, ...f }) => ({ ...f, mine: id === clientId })),
-        standings: players.length ? standings().map(({ key, id, ...s }) => ({ ...s, mine: id === clientId || (!!key && key === me?.teamKey) })) : [],
+        pointRule: rule(),
+        standings: players.length ? standings().map(({ key, id, ids, ...s }) => ({ ...s, mine: id === clientId || (!!key && key === me?.teamKey) })) : [],
         me: me && {
-          points: me.points,
+          points: pointsOf(me),
           drawer: amDrawer,
           canGuess: canGuess(clientId),
           team: isTeam() && me.teamKey.startsWith('t:') ? me.teamName : '',
@@ -279,7 +303,7 @@ export function createSketch(ctx, { wordsFile }) {
           id: p.id,
           name: ctx.nameOf(p.id),
           team: p.teamKey.startsWith('t:') ? p.teamName : '',
-          points: p.points,
+          points: pointsOf(p),
           connected: ctx.isConnected(p.id),
           canGuess: canGuess(p.id),
         }));
@@ -389,7 +413,7 @@ export function createSketch(ctx, { wordsFile }) {
           if (!list.some((p) => p.teamKey.startsWith('t:'))) return ack?.({ ok: false, error: '팀을 입력한 참가자가 없습니다. 개인전으로 진행하거나 점수판에서 팀을 정해 주세요.' });
           if (![...teams.values()].some((n) => n >= 2)) return ack?.({ ok: false, error: '팀전은 그린 사람의 팀원이 맞혀야 해서, 2명 이상인 팀이 있어야 합니다.' });
         }
-        players = list.map((p) => ({ ...p, points: 0, solved: 0 }));
+        players = list.map((p) => ({ ...p, solved: 0, drawn: 0 }));
         // 팀전에서 혼자인 팀은 맞혀 줄 팀원이 없으므로 그리는 순서에서 뺀다
         const drawers = mode === 'team' ? players.filter((p) => players.some((q) => q !== p && q.teamKey === p.teamKey)) : players;
         order = drawOrder(drawers, perPerson);

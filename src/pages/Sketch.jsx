@@ -15,6 +15,12 @@ export default function Sketch() {
   );
 }
 
+/** 결과 내역 한 줄: 출제 점수(개수) · 정답 점수(개수). 팀전은 정답만 */
+export function sketchScoreText(s, team) {
+  if (team) return `🎯 정답 ${s.solvePoints}점 (${s.solved}개)`;
+  return `✏️ 출제 ${s.drawPoints}점 (${s.drawn}개) · 🎯 정답 ${s.solvePoints}점 (${s.solved}개)`;
+}
+
 export function useNow(active, interval = 250) {
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
@@ -306,16 +312,25 @@ function Results({ game }) {
           {mine ? (mine.rank === 1 ? '🏆 1등!' : `${mine.rank}등`) : '수고하셨어요'}
         </p>
         {mine && (
-          <p className="mt-1 text-slate-100">
-            {team ? `${mine.name} ` : '내 점수 '}
-            {mine.points}점
-          </p>
+          <>
+            <p className="mt-1 text-slate-100">
+              {team ? `${mine.name} ` : '내 점수 '}
+              {mine.points}점
+            </p>
+            {!team && (
+              <p className="mt-2 flex justify-center gap-2 text-sm">
+                <span className="rounded-lg bg-black/25 px-2 py-1">✏️ 출제 {mine.drawPoints}점 ({mine.drawn}개)</span>
+                <span className="rounded-lg bg-black/25 px-2 py-1">🎯 정답 {mine.solvePoints}점 ({mine.solved}개)</span>
+              </p>
+            )}
+          </>
         )}
       </section>
       <RankList
         rows={game.standings.map((s) => ({
           rank: s.rank,
           label: team && s.isTeam ? `${s.name} (${s.members}명)` : s.name,
+          sub: sketchScoreText(s, team),
           value: `${s.points}점`,
           highlight: s.rank === 1,
         }))}

@@ -1,7 +1,7 @@
 import { socket, useStore } from '../../lib/socket.js';
 import { seconds } from '../../lib/screens.js';
 import RankList from '../../components/RankList.jsx';
-import ScoreHint from './ScoreHint.jsx';
+import ResultApply from './ResultApply.jsx';
 
 const STATUS = {
   idle: '대기 중',
@@ -44,7 +44,7 @@ export default function ReactionAdmin() {
           }))}
         />
       </section>
-      <ScoreHint show={reaction.status === 'ended'} />
+      <ResultApply game="reaction" />
     </>
   );
 }

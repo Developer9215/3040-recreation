@@ -3,6 +3,7 @@ import { socket, useStore } from '../lib/socket.js';
 import { createSfx } from '../lib/audio.js';
 import { NameGate } from '../components/NameForm.jsx';
 import { Center } from '../components/RankList.jsx';
+import BuzzerButton, { useFoul } from '../components/BuzzerButton.jsx';
 
 export default function Relay() {
   return (
@@ -21,6 +22,7 @@ function Game() {
   const [unlocked, setUnlocked] = useState(false);
   const sfx = useRef(null);
   if (!sfx.current) sfx.current = createSfx('/sounds/victory.mp3');
+  const foulLeft = useFoul('relay:foul');
 
   // 우리 팀이 버저를 가져온 기기에서만 효과음
   useEffect(() => {
@@ -59,6 +61,7 @@ function Game() {
   }
 
   const { status, question, current, myTeam, lastFail, winner } = relay;
+  const press = () => socket.emit('relay:press');
 
   return (
     <>
@@ -70,30 +73,18 @@ function Game() {
       )}
 
       {status === 'idle' && (
-        <Center>
-          <p className="text-5xl">🔗</p>
-          <p className="mt-4 text-xl font-bold">진행자가 문제를 내면 버저가 열려요</p>
-          <p className="mt-2 text-sm text-slate-400">팀 대표 한 명이 버저를 눌러 주세요. 팀원 수가 4명이면 1-2-3-4-3-2-1 순서로 이어 말하면 성공!</p>
-        </Center>
-      )}
-
-      {status === 'open' && (
-        <section className="flex flex-1 flex-col items-center justify-center gap-5">
-          {lastFail && <p className="font-bold text-rose-300">땡! {lastFail === myTeam ? '우리 팀' : lastFail} — 먼저 누르는 팀이 다시 도전!</p>}
-          <button
-            onPointerDown={() => socket.emit('relay:press')}
-            className={`aspect-square w-4/5 rounded-full text-4xl font-black shadow-2xl transition select-none ${
-              'bg-rose-500 text-white active:scale-95 active:bg-rose-600'
-            }`}
-          >
-            BUZZER
-          </button>
-          <p className="text-slate-300">{myTeam}, 지금 누르세요!</p>
+        <section className="rounded-2xl bg-slate-800 p-4 text-center">
+          <p className="text-lg font-bold">🔗 진행자가 문제를 내면 버저가 열려요</p>
+          <p className="mt-1 text-sm text-slate-400">팀 대표 한 명이 버저를 눌러 주세요. 팀원 수가 4명이면 1-2-3-4-3-2-1 순서로 이어 말하면 성공!</p>
         </section>
       )}
 
+      {status === 'open' && lastFail && (
+        <p className="text-center font-bold text-rose-300">땡! {lastFail === myTeam ? '우리 팀' : lastFail} — 먼저 누르는 팀이 다시 도전!</p>
+      )}
+
       {status === 'relay' && (
-        <section className={`flex flex-col gap-4 rounded-2xl p-5 text-center ${current.team === myTeam ? 'bg-emerald-700' : 'bg-slate-800'}`}>
+        <section className={`flex flex-col gap-2 rounded-2xl p-5 text-center ${current.team === myTeam ? 'bg-emerald-700' : 'bg-slate-800'}`}>
           <p className="text-2xl font-black">{current.team === myTeam ? '🔥 우리 팀 차례!' : `${current.team} 도전 중`}</p>
           <p className="text-sm text-slate-200">{current.presser}님이 버저를 눌렀어요</p>
           <p className="text-lg font-bold">{current.team === myTeam ? '순서대로 이어 말해 주세요!' : '진행자가 듣고 판정해요'}</p>
@@ -101,7 +92,7 @@ function Game() {
       )}
 
       {status === 'done' && (
-        <section className={`flex flex-1 flex-col items-center justify-center rounded-3xl p-6 text-center ${winner === myTeam ? 'bg-emerald-600' : 'bg-slate-700'}`}>
+        <section className={`flex flex-col items-center justify-center rounded-3xl p-6 text-center ${winner === myTeam ? 'bg-emerald-600' : 'bg-slate-700'}`}>
           {winner ? (
             <>
               <p className="text-6xl">{winner === myTeam ? '🏆' : '👏'}</p>
@@ -116,6 +107,20 @@ function Game() {
           <p className="mt-4 text-sm text-slate-200">다음 문제를 기다려 주세요.</p>
         </section>
       )}
+
+      <section className="flex flex-1 flex-col items-center justify-center">
+        <BuzzerButton
+          live={status === 'open'}
+          small={status === 'relay' || status === 'done'}
+          foulLeft={foulLeft}
+          onPress={press}
+          hint={
+            status === 'relay'
+              ? '땡! 이 나오면 버저가 다시 열려요. 미리 누르면 2초 동안 못 눌러요'
+              : '문제가 나오면 버저가 열려요. 미리 누르면 2초 동안 못 눌러요'
+          }
+        />
+      </section>
     </>
   );
 }

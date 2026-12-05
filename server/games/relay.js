@@ -4,8 +4,11 @@
 // [땡!]을 누르면 버저가 다시 열리고, 가장 먼저 누른 팀(방금 틀린 팀도 가능)이 처음부터 다시 도전한다.
 // 성공한 팀이 나오거나 진행자가 [이 문제 끝내기]를 누르면 끝난다. 점수는 진행자가 빠른 점수로 점수판에 준다.
 import { loadQuestions } from '../content.js';
+import { createFouls } from './foul.js';
+import { BOOT } from './points.js';
 
 const MAX_TEXT = 120;
+const DOUBLE_TAP_MS = 1000;
 const clean = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_TEXT) : '');
 
 export function createRelay(ctx, { quizFile }) {
@@ -15,6 +18,7 @@ export function createRelay(ctx, { quizFile }) {
   let current = null; // { team, presser }
   let winner = null; // 성공한 팀 이름
   const played = new Set(); // 진행한 문제 id
+  const fouls = createFouls(ctx); // 버저가 열리기 전(문제 전, 땡! 전)에 미리 누르면 2초 정지
 
   // 지금 접속해 있는 팀별 인원
   const teamSizes = () => {
@@ -27,6 +31,17 @@ export function createRelay(ctx, { quizFile }) {
 
   const game = {
     name: 'relay',
+
+    /** 점수판 일괄 반영용 결과: 이번 문제에 성공한 팀 */
+    result() {
+      if (state.status !== 'done' || !winner) return null;
+      const win = ctx.pointRule('relay').win;
+      return {
+        id: `relay:${BOOT}:${state.round}`,
+        title: '줄줄이 말해요',
+        rows: [{ kind: 'team', key: winner, name: winner, parts: [{ label: '성공', count: 1, points: win }], total: win }],
+      };
+    },
 
     snapshot: () => ({ played: [...played] }),
     restore(data) {
@@ -48,6 +63,7 @@ export function createRelay(ctx, { quizFile }) {
           presser: ctx.profileOf(current.presser).name || '',
         },
         winner,
+        fouls: fouls.names(),
         teams: [...sizes].map(([name, size]) => ({ name, size })).sort((a, b) => a.name.localeCompare(b.name, 'ko')),
         myTeam,
         canPress: state.status === 'open' && !!myTeam && ctx.canPlay(clientId),
@@ -65,8 +81,16 @@ export function createRelay(ctx, { quizFile }) {
       // 버저: 팀이 있는 참가자가 가장 먼저 누르면 그 팀이 도전 (방금 땡! 받은 팀도 다시 누를 수 있음)
       socket.on('relay:press', () => {
         const team = ctx.profileOf(clientId).team;
-        if (state.status !== 'open' || socket.data.isBoard || !team || !ctx.canPlay(clientId)) return;
-        current = { team, presser: clientId };
+        if (socket.data.isBoard || !team || !ctx.canPlay(clientId)) return;
+        // 버저를 가져온 사람이 손을 떼며 한 번 더 눌린 것은 봐준다
+        if (state.status === 'relay' && current?.presser === clientId && Date.now() - current.at < DOUBLE_TAP_MS) return;
+        if (state.status !== 'open') {
+          socket.emit('relay:foul', fouls.add(clientId));
+          return ctx.broadcast(game);
+        }
+        const left = fouls.left(clientId);
+        if (left) return socket.emit('relay:foul', left);
+        current = { team, presser: clientId, at: Date.now() };
         lastFail = null;
         state.status = 'relay';
         socket.emit('relay:win', state.round);
@@ -85,6 +109,7 @@ export function createRelay(ctx, { quizFile }) {
         lastFail = null;
         current = null;
         winner = null;
+        fouls.clearNames();
         ack?.({ ok: true });
         ctx.broadcast(game);
       });
@@ -100,6 +125,8 @@ export function createRelay(ctx, { quizFile }) {
       // 잘못 누른 [성공] 되돌리기 (점수를 이미 줬다면 진행자가 점수 기록에서 되돌린다)
       ctx.onAdmin(socket, 'relay:back', () => {
         if (state.status !== 'done' || !winner || !current) return;
+        // 이 성공으로 점수판에 일괄 반영했다면 함께 되돌린다
+        if (ctx.resultApplied('relay', game.result())) ctx.undoResult('relay');
         winner = null;
         state.status = 'relay';
         ctx.broadcast(game);
@@ -110,6 +137,7 @@ export function createRelay(ctx, { quizFile }) {
         if (state.status !== 'relay') return;
         lastFail = current.team;
         current = null;
+        fouls.clearNames();
         state.status = 'open';
         ctx.broadcast(game);
       });

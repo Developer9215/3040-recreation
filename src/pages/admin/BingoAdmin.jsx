@@ -1,5 +1,5 @@
 import { socket, useStore } from '../../lib/socket.js';
-import ScoreHint from './ScoreHint.jsx';
+import ResultApply from './ResultApply.jsx';
 
 const RANGES = [25, 50, 100];
 const TARGETS = [1, 2, 3, 4, 5];
@@ -106,7 +106,7 @@ export default function BingoAdmin() {
         </ol>
       </section>
 
-      <ScoreHint show={shouts.length > 0} />
+      <ResultApply game="bingo" />
 
       <section className="card flex flex-col gap-2">
         <h2 className="font-bold">

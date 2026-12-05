@@ -176,6 +176,15 @@ function PickArea({ gift }) {
 
 /** 전체 선물 목록 */
 function GiftList({ gift }) {
+  if (gift.listHidden) {
+    return (
+      <section className="card text-center">
+        <p className="text-3xl">🤫</p>
+        <p className="mt-1 font-bold">지금까지 선물 {gift.total}개가 등록됐어요</p>
+        <p className="mt-1 text-sm text-slate-400">다른 분들의 힌트는 모두 등록한 뒤에 공개돼요.</p>
+      </section>
+    );
+  }
   if (!gift.gifts.length) {
     return <p className="text-center text-sm text-slate-400">아직 등록된 선물이 없어요.</p>;
   }

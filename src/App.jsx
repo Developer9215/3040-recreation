@@ -4,6 +4,7 @@ import { useStore } from './lib/socket.js';
 import { useWakeLock } from './lib/audio.js';
 import InAppBanner from './components/InAppBanner.jsx';
 import MatchBanner from './components/MatchBanner.jsx';
+import { DialogHost } from './components/Dialog.jsx';
 import Home from './pages/Home.jsx';
 import Detective from './pages/Detective.jsx';
 import Guess from './pages/Guess.jsx';
@@ -96,6 +97,7 @@ export default function App() {
         />
         <Route path="*" element={<Home />} />
       </Routes>
+      <DialogHost />
     </div>
   );
 }
