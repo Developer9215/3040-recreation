@@ -143,6 +143,9 @@ const POSES = {
   cheer: { armL: 122, armR: -122, legL: 18, legR: -18 }, // 머리가 커서 팔을 옆으로 벌려야 보인다
   run: { armL: 0, armR: 0, legL: 0, legR: 0 },
   fall: { armL: 60, armR: -20, legL: 10, legR: -25 },
+  // 발도술: 준비(다리를 벌리고 오른손을 허리 칼집에) → 베기(앞다리를 내딛고 오른팔로 칼을 앞으로 뻗음)
+  ready: { armL: 38, armR: -28, legL: 30, legR: -30 },
+  slash: { armL: 55, armR: -100, legL: 38, legR: -58 },
 };
 // 골격 (SVG 좌표). 얼굴 아래 끝(약 68)에서 엉덩이까지 목·몸통이 한 선으로 이어진다.
 const HEAD = 'translate(10 -6) scale(0.8)'; // 머리 좌표 → 몸 좌표 (얼굴 아래 끝 ≈ 67.6)
@@ -155,7 +158,7 @@ const LINE = '#f8fafc';
 const RED = '#dc2626';
 
 /** 팔 또는 다리: 기본 선 + (산타) 소매·바지와 장갑·장화. 같은 회전 그룹이라 포즈를 그대로 따라간다 */
-function Limb({ at, len, angle, swing, outfit, kind }) {
+function Limb({ at, len, angle, swing, outfit, kind, sword }) {
   const [x, y] = at;
   const end = y + len;
   return (
@@ -175,7 +178,35 @@ function Limb({ at, len, angle, swing, outfit, kind }) {
               <ellipse cx={x} cy={end + 1} rx="7" ry="5" fill="#111827" />
             </>
           ))}
+        {sword && <Blade x={x} y={end} />}
       </g>
+    </g>
+  );
+}
+
+/** 손에 쥔 칼 (팔 끝에서 팔 방향으로 뻗는다) */
+function Blade({ x, y }) {
+  return (
+    <g>
+      <line x1={x} y1={y - 3} x2={x} y2={y + 6} stroke="#78350f" strokeWidth="4" strokeLinecap="round" />
+      <line x1={x - 6} y1={y + 6} x2={x + 6} y2={y + 6} stroke="#facc15" strokeWidth="3" strokeLinecap="round" />
+      <path d={`M${x - 2.2},${y + 7} L${x + 2.2},${y + 7} L${x + 1.2},${y + 52} L${x},${y + 57} Z`} fill="#e2e8f0" stroke="#94a3b8" strokeWidth="0.8" />
+    </g>
+  );
+}
+
+/** 허리에 찬 칼집. drawn: 칼을 뽑았으면 칼집만, 아니면 손잡이까지 */
+function Scabbard({ drawn }) {
+  return (
+    <g>
+      <line x1="26" y1="134" x2="64" y2="114" stroke="#1e293b" strokeWidth="5.5" strokeLinecap="round" />
+      <line x1="26" y1="134" x2="64" y2="114" stroke="#7c2d12" strokeWidth="3.5" strokeLinecap="round" />
+      {!drawn && (
+        <>
+          <line x1="62" y1="109" x2="67" y2="119" stroke="#facc15" strokeWidth="3" strokeLinecap="round" />
+          <line x1="66" y1="113" x2="74" y2="109" stroke="#78350f" strokeWidth="4" strokeLinecap="round" />
+        </>
+      )}
     </g>
   );
 }
@@ -195,9 +226,9 @@ function SantaSuit() {
 
 /**
  * 졸라맨 아바타. theme: 'christmas'(각자 고른 스킨) | 'basic'(모두 스킨 없이)
- * pose: stand | cheer | run | fall,  size: 가로 px (세로는 비율대로)
+ * pose: stand | cheer | run | fall | ready | slash,  size: 가로 px (세로는 비율대로)
  */
-export function StickAvatar({ person, theme = 'christmas', pose = 'stand', size = 100, className = '', style }) {
+export function StickAvatar({ person, theme = 'christmas', pose = 'stand', size = 100, className = '', style, motionDelay }) {
   const outfit = outfitOf(person, theme);
   const p = POSES[pose] ?? POSES.stand;
   const scarf = teamColor(person?.team);
@@ -205,18 +236,20 @@ export function StickAvatar({ person, theme = 'christmas', pose = 'stand', size 
   const swingB = pose === 'run' ? 'av-swing av-swing-rev' : '';
   // 사람마다 숨쉬기 박자를 조금씩 다르게 (모두 똑같이 움직이면 어색하다)
   const delay = `${-((person?.name?.length ?? 0) * 0.37 + (person?.name?.codePointAt(0) ?? 0) * 0.013) % 2.4}s`;
-  const motion = pose === 'cheer' ? 'av-jump' : pose === 'fall' ? 'av-fall' : pose === 'stand' ? 'av-bob' : 'av-run-bob';
+  const motion = { cheer: 'av-jump', fall: 'av-fall', stand: 'av-bob', ready: 'av-bob', run: 'av-run-bob' }[pose] ?? '';
+  const blade = pose === 'ready' || pose === 'slash';
 
   return (
     <svg viewBox="-15 -16 130 196" width={size} height={(size * 196) / 130} className={`overflow-visible ${className}`} style={style} aria-hidden="true">
-      <g className={motion} style={{ animationDelay: pose === 'stand' ? delay : undefined }}>
+      <g className={motion} style={{ animationDelay: motionDelay ?? (pose === 'stand' ? delay : undefined) }}>
         {/* 1) 기본 골격 + 옷 (다리 → 몸통 → 팔 순서로 겹친다) */}
         <Limb at={HIP} len={LEG} angle={p.legL} swing={swingA} outfit={outfit} kind="leg" />
         <Limb at={HIP} len={LEG} angle={p.legR} swing={swingB} outfit={outfit} kind="leg" />
         <line x1="50" y1={NECK_TOP} x2={HIP[0]} y2={HIP[1]} stroke={LINE} strokeWidth="5" strokeLinecap="round" />
         {outfit === 'santa' && <SantaSuit />}
+        {blade && <Scabbard drawn={pose === 'slash'} />}
         <Limb at={SHOULDER} len={ARM} angle={p.armL} swing={swingB} outfit={outfit} kind="arm" />
-        <Limb at={SHOULDER} len={ARM} angle={p.armR} swing={swingA} outfit={outfit} kind="arm" />
+        <Limb at={SHOULDER} len={ARM} angle={p.armR} swing={swingA} outfit={outfit} kind="arm" sword={pose === 'slash'} />
         {/* 목도리 (팀 색): 목 아래쪽에 얇게 */}
         <path d="M55,75 L59,90 L53,91 L50,77 Z" fill={scarf} stroke="#0f172a" strokeOpacity="0.3" strokeWidth="1" />
         <path d="M39,71 Q50,77 61,71 L61,76 Q50,82 39,76 Z" fill={scarf} stroke="#0f172a" strokeOpacity="0.3" strokeWidth="1" />

@@ -250,6 +250,144 @@ body {
     transform: translateX(70vw);
   }
 }
+/* 반응속도 발도술 연출 (SlashIntro) */
+.sl-flash {
+  animation: sl-flash 0.35s ease-out forwards;
+}
+@keyframes sl-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.sl-cut {
+  background: linear-gradient(90deg, transparent, #fff 15%, #fde68a 85%, transparent);
+  box-shadow: 0 0 18px 4px rgba(253, 230, 138, 0.7);
+  transform-origin: left center;
+  animation: sl-cut 1.1s ease-out both;
+}
+@keyframes sl-cut {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  20% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+.sl-ghost {
+  animation: sl-ghost 0.3s ease-out both;
+}
+@keyframes sl-ghost {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.sl-pop {
+  animation: sl-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes sl-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+/* 반응속도 폰 칼집 버튼 (Katana) */
+.kt-root,
+.kt-sword,
+.kt-saya,
+.kt-hilt {
+  transform-box: view-box;
+}
+.kt-sheathed {
+  transform-origin: 160px 35px;
+  animation: kt-tremble 0.12s linear infinite alternate;
+}
+@keyframes kt-tremble {
+  from {
+    transform: translate(-0.6px, 0.4px) rotate(-0.4deg);
+  }
+  to {
+    transform: translate(0.6px, -0.4px) rotate(0.4deg);
+  }
+}
+.kt-ready .kt-sword {
+  transform: translateX(-8px); /* 엄지로 칼을 살짝 밀어 칼날이 조금 보인다 */
+}
+.kt-ready .kt-hilt {
+  animation: kt-glow 0.45s ease-in-out infinite alternate;
+}
+@keyframes kt-glow {
+  from {
+    filter: drop-shadow(0 0 2px #fff);
+  }
+  to {
+    filter: drop-shadow(0 0 10px #fde68a) drop-shadow(0 0 4px #fff);
+  }
+}
+.kt-drawn .kt-saya {
+  transform-origin: 200px 35px;
+  animation: kt-saya-off 0.45s cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+}
+@keyframes kt-saya-off {
+  to {
+    transform: translate(160px, 90px) rotate(35deg);
+    opacity: 0;
+  }
+}
+.kt-drawn .kt-sword {
+  transform-origin: 50px 35px;
+  animation: kt-swing 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+@keyframes kt-swing {
+  0% {
+    transform: translateX(-8px) rotate(0);
+  }
+  35% {
+    transform: translateX(-20px) rotate(-28deg);
+  }
+  100% {
+    transform: translateX(-10px) rotate(-14deg);
+  }
+}
+.kt-dropped {
+  transform-origin: 160px 35px;
+  animation: kt-drop 0.6s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+.kt-dropped .kt-sword {
+  transform: translateX(-30px);
+}
+@keyframes kt-drop {
+  60% {
+    transform: translateY(40px) rotate(28deg);
+  }
+  100% {
+    transform: translateY(36px) rotate(24deg);
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-sheathed,
+  .kt-ready .kt-hilt {
+    animation: none;
+  }
+  .kt-drawn .kt-saya,
+  .kt-drawn .kt-sword,
+  .kt-dropped,
+  .sl-cut {
+    animation-duration: 1ms;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .av-bob,
   .av-run-bob,

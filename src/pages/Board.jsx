@@ -10,6 +10,7 @@ import GiftCard, { Snow } from '../components/GiftCard.jsx';
 import SketchCanvas from '../components/SketchCanvas.jsx';
 import ChainBook from '../components/ChainBook.jsx';
 import { FaceHead, StickAvatar } from '../components/Avatar.jsx';
+import SlashIntro from '../components/SlashIntro.jsx';
 import { RULES, RULE_STORES } from '../lib/rules.js';
 import { MATCH_SCREENS, matchLabel } from '../lib/match.js';
 
@@ -836,8 +837,14 @@ function TapBoard() {
   return <Waiting text="집계 중…" />;
 }
 
+// 발도술 연출을 이미 보여 준 판. 보드 화면을 오가도 같은 판은 다시 재생하지 않는다(새로고침하면 다시 재생).
+let slashPlayedRound = null;
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 function ReactionBoard() {
   const r = useStore('reaction');
+  const theme = useStore('avatar')?.theme;
+  const [, setPlayed] = useState(slashPlayedRound);
   if (!r) return null;
   if (r.status === 'idle') return <RulesView path="/mini/reaction" footer="폰에서 [반응속도] 화면을 열어 주세요" />;
   if (r.status === 'waiting') {
@@ -854,6 +861,14 @@ function ReactionBoard() {
         <p className="text-[10rem] leading-none font-black">지금!</p>
       </Big>
     );
+  }
+  const hasWinner = r.results?.some((x) => x.rank === 1 && !x.falseStart && x.face);
+  if (hasWinner && slashPlayedRound !== r.round && !reducedMotion()) {
+    const finish = () => {
+      slashPlayedRound = r.round;
+      setPlayed(r.round);
+    };
+    return <SlashIntro key={r.round} rows={r.results} theme={theme} onDone={finish} />;
   }
   return (
     <WinnerRank
