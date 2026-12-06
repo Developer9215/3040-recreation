@@ -151,6 +151,7 @@ export function createScore(ctx) {
         if (!ctx.profiles.has(id)) return false;
         ctx.profiles.delete(id);
         playerScores.delete(id);
+        ctx.gameByName('avatar')?.remove(id);
         ctx.toClient(id).emit('profile:set', { name: '', team: '' });
         return true;
       };

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { socket, useStore } from '../../lib/socket.js';
 import { LogRow } from './QuickScore.jsx';
 import { alertDialog, confirmDialog } from '../../components/Dialog.jsx';
+import AvatarAdmin from './AvatarAdmin.jsx';
 
 const DELTAS = [-10, 10, 20, 50]; // 점수는 10점 단위
 
@@ -57,6 +58,8 @@ export default function ScoreAdmin() {
         ))}
         <OfflineRemove players={score.players} />
       </section>
+
+      <AvatarAdmin />
 
       <ScoreLog log={score.log ?? []} />
 

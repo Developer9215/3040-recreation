@@ -22,6 +22,7 @@ import { createPoll } from './games/poll.js';
 import { createScore } from './games/score.js';
 import { createPoints } from './games/points.js';
 import { createNav } from './games/nav.js';
+import { createAvatar } from './games/avatar.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = process.env.PORT || 3001;
@@ -111,6 +112,7 @@ const games = [
   createPoints(ctx),
   createScore(ctx),
   createNav(ctx),
+  createAvatar(ctx),
 ];
 
 // snapshot/restore를 구현한 게임(빙고, 점수판, 투표 질문 목록)만 파일에 저장된다.
@@ -233,6 +235,16 @@ io.on('connection', (socket) => {
 app.get('/healthz', (req, res) => res.type('text').send('ok'));
 
 app.use('/sounds', express.static(SOUNDS_DIR));
+
+// 얼굴 아바타 이미지 (서버 메모리에만 있음). 주소에는 무작위 공개 id만 쓴다.
+app.get('/avatar/:file', (req, res) => {
+  const m = /^([0-9a-f]{12})\.jpg$/.exec(req.params.file);
+  const img = m && ctx.gameByName('avatar').image(m[1]);
+  if (!img) return res.sendStatus(404);
+  res.set({ 'Cache-Control': 'no-cache', ETag: `"${img.v}"` });
+  if (req.get('If-None-Match') === `"${img.v}"`) return res.sendStatus(304);
+  res.type('image/jpeg').send(img.buf);
+});
 
 // 프로덕션: 빌드된 프론트엔드를 같은 서버에서 제공
 const dist = path.join(root, 'dist');

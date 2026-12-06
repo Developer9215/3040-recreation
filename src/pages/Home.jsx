@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { NameForm } from '../components/NameForm.jsx';
+import AvatarCard from '../components/AvatarCard.jsx';
 
 const GAMES = [
   { to: '/detective', emoji: '🕵️', title: '명탐정 게임: 진짜? 가짜!', desc: '나만 다른 음악·단어를 받은 가짜를 찾아라' },
@@ -22,6 +23,7 @@ export default function Home() {
         <h2 className="font-bold">내 이름 / 팀</h2>
         <NameForm />
       </section>
+      <AvatarCard />
 
       {GAMES.map((g) => (
         <Link key={g.to} to={g.to} className="card flex items-center gap-4 active:bg-slate-700">

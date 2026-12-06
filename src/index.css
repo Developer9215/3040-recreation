@@ -184,3 +184,78 @@ body {
   background: repeating-linear-gradient(#fffdf5 0 27px, #e0e7ff 27px 28px);
   box-shadow: 0 3px 0 #cbd5e1;
 }
+
+/* ---------------------------------------------------------------- 얼굴 아바타 (졸라맨) */
+.av-bob,
+.av-jump,
+.av-fall,
+.av-run-bob {
+  transform-box: view-box;
+  transform-origin: 50px 175px;
+}
+.av-bob {
+  animation: av-bob 2.4s ease-in-out infinite;
+}
+.av-run-bob {
+  animation: av-bob 0.35s ease-in-out infinite alternate;
+}
+.av-jump {
+  animation: av-jump 0.55s ease-in-out infinite alternate;
+}
+.av-fall {
+  animation: av-fall 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+.av-swing {
+  animation: av-swing 0.35s ease-in-out infinite alternate;
+}
+.av-swing-rev {
+  animation-direction: alternate-reverse;
+}
+@keyframes av-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1.5deg);
+  }
+}
+@keyframes av-jump {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-16px);
+  }
+}
+@keyframes av-fall {
+  to {
+    transform: rotate(-88deg);
+  }
+}
+@keyframes av-swing {
+  from {
+    transform: rotate(-32deg);
+  }
+  to {
+    transform: rotate(32deg);
+  }
+}
+/* 보드 입장: 오른쪽에서 뛰어 들어온다 */
+.av-enter {
+  animation: av-enter 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes av-enter {
+  from {
+    transform: translateX(70vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .av-bob,
+  .av-run-bob,
+  .av-jump,
+  .av-swing,
+  .av-enter {
+    animation: none;
+  }
+}

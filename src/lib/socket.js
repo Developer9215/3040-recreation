@@ -28,7 +28,7 @@ if (!clientId) {
 }
 
 // 전역 상태: 접속 여부, 이름, 게임별 서버 상태(가장 최근 값)
-const GAMES = ['detective', 'guess', 'sketch', 'chain', 'bingo', 'buzzer', 'relay', 'tap', 'reaction', 'timing', 'poll', 'draw', 'gift', 'points', 'score', 'nav'];
+const GAMES = ['detective', 'guess', 'sketch', 'chain', 'bingo', 'buzzer', 'relay', 'tap', 'reaction', 'timing', 'poll', 'draw', 'gift', 'points', 'score', 'nav', 'avatar'];
 const store = {
   connected: false,
   name: load('name') ?? '',

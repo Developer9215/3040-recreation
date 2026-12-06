@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from './lib/socket.js';
+import './lib/avatar.js'; // 얼굴 아바타 자동 재등록 (서버 재시작 대비)
 import { useWakeLock } from './lib/audio.js';
 import InAppBanner from './components/InAppBanner.jsx';
 import MatchBanner from './components/MatchBanner.jsx';

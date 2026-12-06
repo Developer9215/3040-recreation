@@ -9,6 +9,7 @@ import Confetti from '../components/Confetti.jsx';
 import GiftCard, { Snow } from '../components/GiftCard.jsx';
 import SketchCanvas from '../components/SketchCanvas.jsx';
 import ChainBook from '../components/ChainBook.jsx';
+import { StickAvatar } from '../components/Avatar.jsx';
 import { RULES, RULE_STORES } from '../lib/rules.js';
 import { MATCH_SCREENS, matchLabel } from '../lib/match.js';
 
@@ -240,22 +241,97 @@ function RulesView({ path, footer }) {
 
 // ---------------------------------------------------------------- 대기 화면
 function Lobby() {
-  const score = useStore('score');
+  const avatar = useStore('avatar');
+  const [area, setArea] = useState(null);
+  const people = avatar?.people ?? [];
+  const n = people.length;
+  // 입장한 사람이 없으면 QR을 크게, 있으면 QR을 위로 올리고 아래에 졸라맨을 세운다
+  if (!n) {
+    return (
+      <div className="flex flex-1 items-center justify-center gap-12">
+        <div className="rounded-3xl bg-white p-4">
+          <QR size={Math.min(window.innerHeight * 0.55, window.innerWidth * 0.4)} />
+        </div>
+        <LobbyText />
+      </div>
+    );
+  }
   return (
-    <div className="flex flex-1 items-center justify-center gap-12">
-      <div className="rounded-3xl bg-white p-4">
-        <QR size={Math.min(window.innerHeight * 0.55, window.innerWidth * 0.4)} />
+    <div className="flex min-h-0 flex-1 gap-5">
+      <div className="flex w-[26%] shrink-0 flex-col items-center justify-center gap-4 text-center">
+        <div className="rounded-3xl bg-white p-3">
+          <QR size={Math.min(window.innerHeight * 0.36, window.innerWidth * 0.2)} />
+        </div>
+        <p className="text-3xl leading-tight font-black">📱 QR을 찍어 접속!</p>
+        <p className="font-mono text-xl break-all text-amber-300">{joinUrl().replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
+        <p className="text-lg text-slate-400">이름을 입력하고 📸 얼굴을 찍으면 캐릭터가 등장해요</p>
+        <p className="text-4xl font-black text-emerald-400">참가자 {n}명</p>
       </div>
-      <div className="flex flex-col gap-4">
-        <p className="text-5xl leading-tight font-black">
-          📱 휴대폰 카메라로
-          <br />
-          QR을 찍어 접속하세요
-        </p>
-        <p className="font-mono text-3xl text-amber-300">{joinUrl().replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
-        <p className="text-2xl text-slate-400">이름과 팀을 입력하고 기다려 주세요</p>
-        {score && <p className="mt-4 text-4xl font-black text-emerald-400">참가자 {score.players.length}명</p>}
-      </div>
+      <LobbyStage onSize={setArea}>
+        {avatar?.theme === 'christmas' && <Snow />}
+        {area &&
+          people.map((p) => <LobbyAvatar key={`${p.name}|${p.team}`} person={p} theme={avatar.theme} size={fitSize(n, area)} />)}
+      </LobbyStage>
+    </div>
+  );
+}
+
+// 졸라맨 한 명이 차지하는 높이 = 그림(가로 × 196/130) + 이름표
+const avatarHeight = (s) => (s * 196) / 130 + Math.max(14, s * 0.17) + 10;
+/** n명이 모두 들어가는 가장 큰 졸라맨 가로 크기 */
+function fitSize(n, { width, height }) {
+  for (let s = 150; s > 40; s -= 4) {
+    const perRow = Math.max(1, Math.floor((width - 32) / (s + 8)));
+    if (Math.ceil(n / perRow) * avatarHeight(s) <= height - 24) return s;
+  }
+  return 40;
+}
+
+/** 졸라맨들이 서는 무대. 크기가 바뀌면 알려 준다 */
+function LobbyStage({ onSize, children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const measure = () => onSize({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [onSize]);
+  return (
+    <div ref={ref} className="relative flex min-h-0 flex-1 flex-wrap content-end items-end justify-center gap-x-2 overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900 to-indigo-950/60 px-4 pt-6 pb-3">
+      {children}
+    </div>
+  );
+}
+
+function LobbyText() {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-5xl leading-tight font-black">
+        📱 휴대폰 카메라로
+        <br />
+        QR을 찍어 접속하세요
+      </p>
+      <p className="font-mono text-3xl text-amber-300">{joinUrl().replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
+      <p className="text-2xl text-slate-400">이름을 입력하고 📸 얼굴을 찍으면 캐릭터가 등장해요</p>
+    </div>
+  );
+}
+
+/** 입장 화면의 졸라맨 하나: 처음 나타날 때 오른쪽에서 뛰어 들어온다 */
+function LobbyAvatar({ person, theme, size }) {
+  const [running, setRunning] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setRunning(false), 1300);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="av-enter flex flex-col items-center" style={{ width: size }}>
+      <StickAvatar person={person} theme={theme} pose={running ? 'run' : 'stand'} size={size} />
+      <span className="-mt-1 max-w-full truncate rounded-full bg-slate-950/70 px-2 text-center font-bold" style={{ fontSize: Math.max(14, size * 0.17) }}>
+        {person.name}
+      </span>
     </div>
   );
 }

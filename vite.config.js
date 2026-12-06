@@ -9,6 +9,7 @@ export default defineConfig({
     proxy: {
       '/socket.io': { target: 'http://localhost:3001', ws: true },
       '/healthz': 'http://localhost:3001',
+      '/avatar': 'http://localhost:3001',
     },
   },
 });
