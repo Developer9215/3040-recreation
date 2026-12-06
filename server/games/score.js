@@ -65,7 +65,7 @@ export function createScore(ctx) {
           members.set(team, (members.get(team) ?? 0) + 1);
           memberScores.set(team, (memberScores.get(team) ?? 0) + score);
         }
-        const row = { name, team, score, me: id === clientId };
+        const row = { name, team, score, me: id === clientId, face: ctx.faceOf(id) };
         if (isAdmin) Object.assign(row, { id, connected: ctx.isConnected(id) });
         players.push(row);
       }

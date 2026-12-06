@@ -16,7 +16,7 @@ export function createTiming(ctx) {
   const ranking = () => {
     const targetMs = state.target * 1000;
     const list = [...records]
-      .map(([id, ms]) => ({ id, name: ctx.nameOf(id), ms, diff: ms - targetMs }))
+      .map(([id, ms]) => ({ id, name: ctx.nameOf(id), face: ctx.faceOf(id), ms, diff: ms - targetMs }))
       .sort((a, b) => Math.abs(a.diff) - Math.abs(b.diff));
     return assignRanks(list, (r) => Math.abs(r.diff));
   };

@@ -58,6 +58,7 @@ function ReactionGame() {
           rows={reaction.results.map((r) => ({
             rank: r.rank,
             label: r.name,
+            face: r.face,
             value: r.falseStart ? '실격' : `${seconds(r.ms)}초`,
             highlight: r.rank === 1,
             dim: r.falseStart,

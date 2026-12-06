@@ -62,6 +62,7 @@ function TimingGame() {
           rows={timing.results.map((r) => ({
             rank: r.rank,
             label: r.name,
+            face: r.face,
             value: `${seconds(r.ms)}초 (${signed(r.diff)})`,
             highlight: r.rank === 1,
           }))}

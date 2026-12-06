@@ -16,7 +16,7 @@ export function createReaction(ctx) {
 
   // 기록 순으로 정렬하고, 실격자는 순위 없이 뒤에 붙인다.
   const ranking = () => {
-    const all = [...results].map(([id, r]) => ({ id, name: ctx.nameOf(id), ...r }));
+    const all = [...results].map(([id, r]) => ({ id, name: ctx.nameOf(id), face: ctx.faceOf(id), ...r }));
     const valid = all.filter((r) => !r.falseStart).sort((a, b) => a.ms - b.ms);
     return [...assignRanks(valid, (r) => r.ms), ...all.filter((r) => r.falseStart)];
   };

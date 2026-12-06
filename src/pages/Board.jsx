@@ -9,7 +9,7 @@ import Confetti from '../components/Confetti.jsx';
 import GiftCard, { Snow } from '../components/GiftCard.jsx';
 import SketchCanvas from '../components/SketchCanvas.jsx';
 import ChainBook from '../components/ChainBook.jsx';
-import { StickAvatar } from '../components/Avatar.jsx';
+import { FaceHead, StickAvatar } from '../components/Avatar.jsx';
 import { RULES, RULE_STORES } from '../lib/rules.js';
 import { MATCH_SCREENS, matchLabel } from '../lib/match.js';
 
@@ -149,6 +149,7 @@ function FoulLine({ names }) {
 /** 큰 순위표. rows: [{ rank, label, value, highlight, dim }] */
 function BigRank({ rows, limit = 10 }) {
   const medal = ['🥇', '🥈', '🥉'];
+  const theme = useStore('avatar')?.theme;
   return (
     <ol className="flex min-h-0 flex-col gap-2 overflow-hidden">
       {rows.slice(0, limit).map((r, i) => (
@@ -157,11 +158,36 @@ function BigRank({ rows, limit = 10 }) {
           className={`flex items-center gap-4 rounded-2xl px-5 py-3 ${r.highlight ? 'bg-amber-400 text-slate-900' : 'bg-slate-800'} ${r.dim ? 'opacity-50' : ''}`}
         >
           <span className="w-16 shrink-0 text-center text-3xl font-black">{r.rank ? (medal[r.rank - 1] ?? `${r.rank}등`) : '-'}</span>
+          {r.face && <FaceHead person={r.face} theme={theme} size={52} />}
           <span className="min-w-0 flex-1 truncate text-3xl font-black">{r.label}</span>
           <span className="font-mono text-2xl font-bold">{r.value}</span>
         </li>
       ))}
     </ol>
+  );
+}
+
+/**
+ * 미니게임 결과: 1등이 사람(얼굴 있음)이면 왼쪽에 1등 졸라맨이 크게 만세, 오른쪽에 순위표.
+ * 1등이 팀이거나 공동 1등이 여러 명이면 첫 번째 사람만 크게 보여 준다.
+ */
+function WinnerRank({ rows }) {
+  const theme = useStore('avatar')?.theme;
+  const top = rows[0];
+  if (!top?.face || top.rank !== 1) return <BigRank rows={rows} />;
+  const ties = rows.filter((r) => r.rank === 1).length;
+  return (
+    <div className="flex min-h-0 flex-1 gap-8">
+      <div className="flex w-[34%] shrink-0 flex-col items-center justify-center gap-3 rounded-3xl bg-gradient-to-b from-amber-500/30 to-slate-900 p-4">
+        <p className="text-4xl font-black text-amber-300">🥇 1등{ties > 1 ? ` (공동 ${ties}명)` : ''}</p>
+        <StickAvatar person={top.face} theme={theme} pose="cheer" size={Math.min(window.innerHeight * 0.3, window.innerWidth * 0.2)} />
+        <p className="max-w-full truncate text-5xl font-black">{top.label}</p>
+        <p className="font-mono text-3xl font-bold text-amber-200">{top.value}</p>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center">
+        <BigRank rows={rows} />
+      </div>
+    </div>
   );
 }
 
@@ -787,9 +813,10 @@ function TapBoard() {
   if (t.status === 'idle') return <RulesView path="/mini/tap" footer={`폰에서 [터치 대결] 화면을 열어 주세요 · 참가 ${t.players}명`} />;
   if (t.status === 'ended') {
     return (
-      <BigRank
+      <WinnerRank
         rows={t.ranking.map((e) => ({
           rank: e.rank,
+          face: e.face,
           label: e.isTeam ? `${e.name} (${e.members}명)` : e.name,
           value: `${t.mode === 'team' ? '평균 ' : ''}${e.value}회`,
           highlight: e.rank === 1,
@@ -829,9 +856,10 @@ function ReactionBoard() {
     );
   }
   return (
-    <BigRank
+    <WinnerRank
       rows={r.results.map((x) => ({
         rank: x.rank,
+        face: x.face,
         label: x.name,
         value: x.falseStart ? '실격' : `${x.ms}ms`,
         highlight: x.rank === 1,
@@ -849,9 +877,10 @@ function TimingBoard() {
   if (t.status === 'idle') return <RulesView path="/mini/timing" footer="폰에서 [초 맞히기] 화면을 열어 주세요" />;
   if (t.status === 'ended') {
     return (
-      <BigRank
+      <WinnerRank
         rows={t.results.map((x) => ({
           rank: x.rank,
+          face: x.face,
           label: x.name,
           value: `${seconds(x.ms)}초 (${x.diff >= 0 ? '+' : '-'}${seconds(Math.abs(x.diff))})`,
           highlight: x.rank === 1,
@@ -1019,6 +1048,7 @@ function GiftCollecting({ total }) {
 /** 선물교환식: 선물 상자(힌트 태그)를 모두 펼쳐 두고, 누가 고르면 '7번 선물 → 김철수'를 크게 띄운다 */
 function GiftBoard() {
   const g = useStore('gift');
+  const avatarTheme = useStore('avatar')?.theme;
   const now = useNow(g?.status === 'pick', 500);
   const [closedAt, setClosedAt] = useState(null); // 탭해서 닫은 카드(고른 시각)
   if (!g) return null;
@@ -1058,9 +1088,10 @@ function GiftBoard() {
             <div className="w-full max-w-5xl" style={{ animation: 'pop-in 0.7s ease-out' }}>
               <GiftCard g={{ ...latest, picker: null }} size="xl" />
             </div>
-            <p className="text-8xl font-black text-amber-300 drop-shadow-lg" style={{ animation: 'pop-in 0.9s ease-out' }}>
-              🎉 → {latest.picker}
-            </p>
+            <div className="flex items-end justify-center gap-6" style={{ animation: 'pop-in 0.9s ease-out' }}>
+              {latest.pickerFace && <StickAvatar person={latest.pickerFace} theme={avatarTheme} pose="cheer" size={Math.min(window.innerHeight * 0.2, 170)} />}
+              <p className="pb-4 text-8xl font-black text-amber-300 drop-shadow-lg">🎉 → {latest.picker}</p>
+            </div>
           </button>
         </>
       )}
@@ -1103,7 +1134,7 @@ function ScoreBoard() {
       </section>
       <section className="flex min-h-0 flex-col gap-3">
         <h2 className="text-3xl font-black text-slate-300">개인 순위</h2>
-        <BigRank rows={s.players.map((p) => ({ rank: p.rank, label: p.name, value: `${p.score}점` }))} limit={8} />
+        <BigRank rows={s.players.map((p) => ({ rank: p.rank, face: p.face, label: p.name, value: `${p.score}점` }))} limit={8} />
       </section>
     </div>
   );

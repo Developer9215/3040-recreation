@@ -32,6 +32,7 @@ export default function Scores() {
               rows={score.players.map((p) => ({
                 rank: p.rank,
                 label: p.team ? `${p.name} (${p.team})` : p.name,
+                face: p.face,
                 value: `${p.score}점`,
                 highlight: p.me,
               }))}

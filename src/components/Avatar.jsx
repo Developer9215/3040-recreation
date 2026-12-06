@@ -127,8 +127,9 @@ function HeadShape({ person, outfit }) {
   );
 }
 
-/** 얼굴 아이콘 (순위표·진행자 목록 등). size: px */
-export function FaceHead({ person, outfit = person?.skin ?? 'none', size = 40, className = '' }) {
+/** 얼굴 아이콘 (순위표·진행자 목록 등). size: px. theme을 주면 테마·스킨에 따라 산타 모자·수염 */
+export function FaceHead({ person, theme = 'christmas', size = 40, className = '' }) {
+  const outfit = outfitOf(person, theme);
   return (
     <svg viewBox={outfit === 'santa' ? '8 -14 92 118' : '12 10 76 88'} width={size} height={size} className={`shrink-0 overflow-visible ${className}`} aria-hidden="true">
       <HeadShape person={person} outfit={outfit} />

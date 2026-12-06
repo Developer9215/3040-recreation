@@ -62,6 +62,13 @@ export function createAvatar(ctx) {
       return view;
     },
 
+    /** 결과 화면용 얼굴 정보 (clientId 없음). 사진이 없으면 이름·팀만 → 화면에서 만화 얼굴 */
+    face(clientId) {
+      const { name, team } = ctx.profileOf(clientId);
+      const a = avatars.get(clientId);
+      return a ? { name, team, aid: a.aid, v: a.v, skin: a.skin } : { name, team };
+    },
+
     /** HTTP 이미지 제공용 */
     image(aid) {
       const a = avatars.get(byAid.get(aid));
@@ -91,7 +98,7 @@ export function createAvatar(ctx) {
         byAid.set(aid, clientId);
         blocked.delete(clientId);
         ack?.({ ok: true, epoch });
-        ctx.broadcast(game);
+        ctx.broadcastAll(); // 결과 화면의 얼굴도 바뀐다
       });
 
       socket.on('avatar:skin', (skin, ack) => {
@@ -99,13 +106,13 @@ export function createAvatar(ctx) {
         if (!a || !SKINS.includes(skin)) return ack?.({ ok: false });
         a.skin = skin;
         ack?.({ ok: true });
-        ctx.broadcast(game);
+        ctx.broadcastAll(); // 결과 화면의 얼굴도 바뀐다
       });
 
       socket.on('avatar:clear', (ack) => {
         drop(clientId);
         ack?.({ ok: true });
-        ctx.broadcast(game);
+        ctx.broadcastAll(); // 결과 화면의 얼굴도 바뀐다
       });
 
       ctx.onAdmin(socket, 'avatar:theme', (value) => {
@@ -120,7 +127,7 @@ export function createAvatar(ctx) {
         if (!id || !drop(id)) return;
         blocked.add(id);
         ctx.toClient(id).emit('avatar:wipe');
-        ctx.broadcast(game);
+        ctx.broadcastAll();
       });
 
       // 행사 종료: 전체 삭제. 회차를 바꿔 지금 꺼져 있는 폰도 다음 접속 때 보관본을 지우게 한다.
@@ -132,7 +139,7 @@ export function createAvatar(ctx) {
         epoch = newId();
         ctx.io.emit('avatar:wipe');
         ack?.({ ok: true, removed });
-        ctx.broadcast(game);
+        ctx.broadcastAll();
       });
     },
   };

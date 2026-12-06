@@ -57,6 +57,8 @@ const ctx = {
     if (!name) return '이름 없음';
     return team ? `${name} (${team})` : name;
   },
+  // 결과 화면에 붙이는 얼굴 정보 (avatar.js). clientId는 들어 있지 않다.
+  faceOf: (clientId) => ctx.gameByName('avatar')?.face(clientId) ?? { name: ctx.profileOf(clientId).name, team: ctx.profileOf(clientId).team },
   isConnected: (clientId) => io.sockets.adapter.rooms.has(`client:${clientId}`),
   // 참가 팀 제한: 진행자가 고른 팀(nav.js가 관리)만 게임에 참가한다. null이면 모두 참가.
   // 팀이 많을 때 2팀씩 나눠 진행하는 등에 쓴다. 투표·경품 추첨·점수판에는 적용하지 않는다.

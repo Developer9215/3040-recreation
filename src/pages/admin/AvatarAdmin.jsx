@@ -46,7 +46,7 @@ export default function AvatarAdmin() {
         <ul className="grid grid-cols-4 gap-2">
           {withPhoto.map((p) => (
             <li key={p.aid} className="flex flex-col items-center gap-1 rounded-xl bg-slate-900 p-2">
-              <FaceHead person={p} size={52} />
+              <FaceHead person={p} theme={avatar.theme} size={52} />
               <span className="w-full truncate text-center text-xs">{p.name}</span>
               <button className="text-xs text-rose-400 underline" onClick={() => removeOne(p)}>
                 사진 삭제

@@ -88,6 +88,7 @@ function TapGame() {
           rows={tap.ranking.map((e) => ({
             rank: e.rank,
             label: e.isTeam ? `${e.name} (${e.members}명)` : e.name,
+            face: e.face,
             value: `${unit}${e.value}`,
             highlight: e.rank === 1,
           }))}

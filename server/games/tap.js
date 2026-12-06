@@ -32,12 +32,14 @@ export function createTap(ctx) {
       }
       list = [...groups.values()].map((g) => ({
         ...g,
+        face: g.isTeam ? undefined : ctx.faceOf(g.ids[0]), // 팀이 없는 사람(1인 팀)만 얼굴
         members: g.ids.length,
         value: Math.round((g.total / g.ids.length) * 10) / 10,
       }));
     } else {
       list = [...counts].map(([id, count]) => ({
         name: ctx.nameOf(id),
+        face: ctx.faceOf(id),
         isTeam: false,
         ids: [id],
         total: count,

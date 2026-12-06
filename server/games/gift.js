@@ -86,6 +86,7 @@ export function createGift(ctx) {
             hint: g.hint,
             owner: owner ? nameOnly(id) : null,
             picker: g.pickedBy ? nameOnly(g.pickedBy) : null,
+            pickerFace: g.pickedBy ? ctx.faceOf(g.pickedBy) : null,
             pickedAt: g.pickedAt,
             mine: id === clientId,
             pickedByMe: g.pickedBy === clientId,
