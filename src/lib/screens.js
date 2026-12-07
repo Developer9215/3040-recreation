@@ -11,6 +11,7 @@ export const SCREENS = [
   { path: '/mini/tap', label: '터치 대결' },
   { path: '/mini/reaction', label: '반응속도' },
   { path: '/mini/timing', label: '초 맞히기' },
+  { path: '/mini/balloon', label: '풍선 버티기' },
   { path: '/mini/poll', label: '투표/OX' },
   { path: '/draw', label: '경품 추첨' },
   { path: '/gift', label: '선물교환' },

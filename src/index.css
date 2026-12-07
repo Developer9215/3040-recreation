@@ -302,6 +302,74 @@ body {
     opacity: 0;
   }
 }
+/* 풍선 버티기 (Balloon, BalloonStage) */
+.bl-sway,
+.bl-grow,
+.bl-pop {
+  transform-box: view-box;
+}
+.bl-sway {
+  animation: bl-sway 3s ease-in-out infinite alternate;
+}
+@keyframes bl-sway {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+.bl-grow {
+  animation-name: bl-grow;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+/* 반지름 = 최소 + (최대 - 최소) × √(시간 비율)  (Balloon.jsx radiusOf와 같은 곡선) */
+@keyframes bl-grow {
+  0% {
+    transform: scale(var(--bl-min));
+  }
+  6.25% {
+    transform: scale(calc(var(--bl-min) + (1 - var(--bl-min)) * 0.25));
+  }
+  25% {
+    transform: scale(calc(var(--bl-min) + (1 - var(--bl-min)) * 0.5));
+  }
+  56.25% {
+    transform: scale(calc(var(--bl-min) + (1 - var(--bl-min)) * 0.75));
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.bl-pop {
+  animation: bl-pop 0.5s ease-out forwards;
+}
+@keyframes bl-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+/* 멈춘 사람이 땅에서 제 높이까지 떠오른다 (--bl-rise: 땅까지의 거리) */
+.bl-rise {
+  animation: bl-rise 1.8s cubic-bezier(0.25, 0.7, 0.35, 1) both;
+}
+@keyframes bl-rise {
+  from {
+    transform: translateY(var(--bl-rise));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-sway,
+  .bl-rise {
+    animation: none;
+  }
+}
 /* 반응속도 폰 칼집 버튼 (Katana) */
 .kt-root,
 .kt-sword,

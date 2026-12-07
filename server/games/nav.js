@@ -14,6 +14,7 @@ const SCREENS = [
   '/mini/tap',
   '/mini/reaction',
   '/mini/timing',
+  '/mini/balloon',
   '/mini/poll',
   '/draw',
   '/gift',

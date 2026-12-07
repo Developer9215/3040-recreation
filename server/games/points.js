@@ -16,6 +16,7 @@ export const DEFAULT_RULES = {
   tap: { ranks: [30, 20, 10] },
   reaction: { ranks: [30, 20, 10] },
   timing: { ranks: [30, 20, 10] },
+  balloon: { ranks: [30, 20, 10] },
   bingo: { ranks: [30, 20, 10] },
   relay: { win: 20 },
   chain: { success: 10 },

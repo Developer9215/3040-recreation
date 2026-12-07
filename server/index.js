@@ -18,6 +18,7 @@ import { createRelay } from './games/relay.js';
 import { createTap } from './games/tap.js';
 import { createReaction } from './games/reaction.js';
 import { createTiming } from './games/timing.js';
+import { createBalloon } from './games/balloon.js';
 import { createPoll } from './games/poll.js';
 import { createScore } from './games/score.js';
 import { createPoints } from './games/points.js';
@@ -108,6 +109,7 @@ const games = [
   createTap(ctx),
   createReaction(ctx),
   createTiming(ctx),
+  createBalloon(ctx),
   createPoll(ctx),
   createDraw(ctx),
   createGift(ctx),

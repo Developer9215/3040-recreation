@@ -154,6 +154,12 @@ export const RULES = {
     score: [HOST_SCORE],
   }),
 
+  '/mini/balloon': () => ({
+    how: ['폰에서 [참가하기]를 눌러요', '시작하면 풍선이 부풀며 점수가 올라가요 (1초에 10점)', '원할 때 [멈추기]! 그 점수만큼 풍선을 타고 하늘로 떠올라요'],
+    judge: ['풍선은 언제 터질지 아무도 몰라요', '터질 때까지 멈추지 않으면 0점', '가장 높이 떠오른 사람(점수가 높은 사람)이 이겨요'],
+    score: [HOST_SCORE],
+  }),
+
   '/mini/timing': (s) => {
     const known = s && s.status !== 'idle';
     return {
@@ -222,6 +228,7 @@ export const RULE_STORES = {
   '/mini/tap': 'tap',
   '/mini/reaction': 'reaction',
   '/mini/timing': 'timing',
+  '/mini/balloon': 'balloon',
   '/mini/poll': 'poll',
   '/draw': 'draw',
   '/gift': 'gift',

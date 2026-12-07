@@ -11,6 +11,7 @@ import SketchCanvas from '../components/SketchCanvas.jsx';
 import ChainBook from '../components/ChainBook.jsx';
 import { FaceHead, StickAvatar } from '../components/Avatar.jsx';
 import SlashIntro from '../components/SlashIntro.jsx';
+import { BalloonStage, NpcDemo } from '../components/BalloonStage.jsx';
 import { RULES, RULE_STORES } from '../lib/rules.js';
 import { MATCH_SCREENS, matchLabel } from '../lib/match.js';
 
@@ -25,6 +26,7 @@ const TITLES = {
   '/mini/tap': '👆 터치 대결',
   '/mini/reaction': '⚡ 반응속도 대결',
   '/mini/timing': '⏱ 감으로 초 맞히기',
+  '/mini/balloon': '🎈 풍선 버티기',
   '/mini/poll': '🗳 투표',
   '/draw': '🎁 경품 추첨',
   '/gift': '🎀 선물교환식',
@@ -41,6 +43,7 @@ const BOARDS = {
   '/mini/tap': TapBoard,
   '/mini/reaction': ReactionBoard,
   '/mini/timing': TimingBoard,
+  '/mini/balloon': BalloonBoard,
   '/mini/poll': PollBoard,
   '/draw': DrawBoard,
   '/gift': GiftBoard,
@@ -882,6 +885,46 @@ function ReactionBoard() {
       }))}
     />
   );
+}
+
+// 풍선 버티기 결과 연출을 이미 보여 준 판 (반응속도 발도술과 같은 방식)
+let balloonPlayedRound = null;
+
+function BalloonBoard() {
+  const b = useStore('balloon');
+  const theme = useStore('avatar')?.theme;
+  const [, setPlayed] = useState(balloonPlayedRound);
+  if (!b) return null;
+  if (b.status === 'idle') {
+    return (
+      <div className="flex min-h-0 flex-1 gap-5">
+        <div className="flex min-h-0 w-[42%] shrink-0 flex-col">
+          <RulesView path="/mini/balloon" footer={`🎈 참가 ${b.count}명`} />
+        </div>
+        <NpcDemo theme={theme} joined={b.players} />
+      </div>
+    );
+  }
+  const intro = b.status === 'popped' && balloonPlayedRound !== b.round && !reducedMotion();
+  if (b.status === 'popped' && !intro) {
+    return (
+      <WinnerRank
+        rows={b.results.map((x) => ({
+          rank: x.rank,
+          face: x.face,
+          label: x.name,
+          value: x.popped ? '펑! 0점' : `${x.score}점`,
+          highlight: x.rank === 1,
+          dim: x.popped,
+        }))}
+      />
+    );
+  }
+  const finish = () => {
+    balloonPlayedRound = b.round;
+    setPlayed(b.round);
+  };
+  return <BalloonStage key={b.round} b={b} theme={theme} intro={intro} onDone={finish} />;
 }
 
 function TimingBoard() {

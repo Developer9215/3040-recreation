@@ -18,6 +18,7 @@ import Mini from './pages/Mini.jsx';
 import MiniTap from './pages/MiniTap.jsx';
 import MiniReaction from './pages/MiniReaction.jsx';
 import MiniTiming from './pages/MiniTiming.jsx';
+import MiniBalloon from './pages/MiniBalloon.jsx';
 import MiniPoll from './pages/MiniPoll.jsx';
 import Scores from './pages/Scores.jsx';
 import Draw from './pages/Draw.jsx';
@@ -86,6 +87,7 @@ export default function App() {
         <Route path="/mini/tap" element={<MiniTap />} />
         <Route path="/mini/reaction" element={<MiniReaction />} />
         <Route path="/mini/timing" element={<MiniTiming />} />
+        <Route path="/mini/balloon" element={<MiniBalloon />} />
         <Route path="/mini/poll" element={<MiniPoll />} />
         <Route path="/draw" element={<Draw />} />
         <Route path="/gift" element={<Gift />} />

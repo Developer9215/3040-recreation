@@ -146,6 +146,10 @@ const POSES = {
   // 발도술: 준비(다리를 벌리고 오른손을 허리 칼집에) → 베기(앞다리를 내딛고 오른팔로 칼을 앞으로 뻗음)
   ready: { armL: 38, armR: -28, legL: 30, legR: -30 },
   slash: { armL: 55, armR: -100, legL: 38, legR: -58 },
+  // 풍선: 오른팔을 머리 옆으로 길게 뻗어 줄을 잡는다(머리가 커서 곧게 위로 뻗으면 팔이 가려진다).
+  // hold = 땅에 서서 들고 있기, hang = 매달려 떠 있기(다리를 모아 늘어뜨림)
+  hold: { armL: 26, armR: -140, legL: 13, legR: -13, armRLen: 46 },
+  hang: { armL: 48, armR: -140, legL: 5, legR: -3, armRLen: 46 },
 };
 // 골격 (SVG 좌표). 얼굴 아래 끝(약 68)에서 엉덩이까지 목·몸통이 한 선으로 이어진다.
 const HEAD = 'translate(10 -6) scale(0.8)'; // 머리 좌표 → 몸 좌표 (얼굴 아래 끝 ≈ 67.6)
@@ -155,6 +159,11 @@ const HIP = [50, 122];
 const ARM = 30;
 const LEG = 34;
 const LINE = '#f8fafc';
+/** 풍선 줄을 잡은 손 위치 (hold·hang 포즈, 몸 좌표) */
+export const BALLOON_HAND = (() => {
+  const a = (POSES.hang.armR * Math.PI) / 180;
+  return [SHOULDER[0] - POSES.hang.armRLen * Math.sin(a), SHOULDER[1] + POSES.hang.armRLen * Math.cos(a)];
+})();
 const RED = '#dc2626';
 
 /** 팔 또는 다리: 기본 선 + (산타) 소매·바지와 장갑·장화. 같은 회전 그룹이라 포즈를 그대로 따라간다 */
@@ -226,9 +235,18 @@ function SantaSuit() {
 
 /**
  * 졸라맨 아바타. theme: 'christmas'(각자 고른 스킨) | 'basic'(모두 스킨 없이)
- * pose: stand | cheer | run | fall | ready | slash,  size: 가로 px (세로는 비율대로)
+ * pose: stand | cheer | run | fall | ready | slash | hold | hang,  size: 가로 px (세로는 비율대로)
  */
 export function StickAvatar({ person, theme = 'christmas', pose = 'stand', size = 100, className = '', style, motionDelay }) {
+  return (
+    <svg viewBox="-15 -16 130 196" width={size} height={(size * 196) / 130} className={`overflow-visible ${className}`} style={style} aria-hidden="true">
+      <StickBody person={person} theme={theme} pose={pose} motionDelay={motionDelay} />
+    </svg>
+  );
+}
+
+/** 졸라맨 몸 그림 (SVG 안에 넣는 <g>, 몸 좌표). 풍선처럼 같은 좌표에 다른 그림을 겹칠 때 쓴다 */
+export function StickBody({ person, theme = 'christmas', pose = 'stand', motionDelay }) {
   const outfit = outfitOf(person, theme);
   const p = POSES[pose] ?? POSES.stand;
   const scarf = teamColor(person?.team);
@@ -236,28 +254,26 @@ export function StickAvatar({ person, theme = 'christmas', pose = 'stand', size 
   const swingB = pose === 'run' ? 'av-swing av-swing-rev' : '';
   // 사람마다 숨쉬기 박자를 조금씩 다르게 (모두 똑같이 움직이면 어색하다)
   const delay = `${-((person?.name?.length ?? 0) * 0.37 + (person?.name?.codePointAt(0) ?? 0) * 0.013) % 2.4}s`;
-  const motion = { cheer: 'av-jump', fall: 'av-fall', stand: 'av-bob', ready: 'av-bob', run: 'av-run-bob' }[pose] ?? '';
+  const motion = { cheer: 'av-jump', fall: 'av-fall', stand: 'av-bob', ready: 'av-bob', hold: 'av-bob', run: 'av-run-bob' }[pose] ?? '';
   const blade = pose === 'ready' || pose === 'slash';
 
   return (
-    <svg viewBox="-15 -16 130 196" width={size} height={(size * 196) / 130} className={`overflow-visible ${className}`} style={style} aria-hidden="true">
-      <g className={motion} style={{ animationDelay: motionDelay ?? (pose === 'stand' ? delay : undefined) }}>
-        {/* 1) 기본 골격 + 옷 (다리 → 몸통 → 팔 순서로 겹친다) */}
-        <Limb at={HIP} len={LEG} angle={p.legL} swing={swingA} outfit={outfit} kind="leg" />
-        <Limb at={HIP} len={LEG} angle={p.legR} swing={swingB} outfit={outfit} kind="leg" />
-        <line x1="50" y1={NECK_TOP} x2={HIP[0]} y2={HIP[1]} stroke={LINE} strokeWidth="5" strokeLinecap="round" />
-        {outfit === 'santa' && <SantaSuit />}
-        {blade && <Scabbard drawn={pose === 'slash'} />}
-        <Limb at={SHOULDER} len={ARM} angle={p.armL} swing={swingB} outfit={outfit} kind="arm" />
-        <Limb at={SHOULDER} len={ARM} angle={p.armR} swing={swingA} outfit={outfit} kind="arm" sword={pose === 'slash'} />
-        {/* 목도리 (팀 색): 목 아래쪽에 얇게 */}
-        <path d="M55,75 L59,90 L53,91 L50,77 Z" fill={scarf} stroke="#0f172a" strokeOpacity="0.3" strokeWidth="1" />
-        <path d="M39,71 Q50,77 61,71 L61,76 Q50,82 39,76 Z" fill={scarf} stroke="#0f172a" strokeOpacity="0.3" strokeWidth="1" />
-        {/* 2) 머리 + 머리 스킨 (모자·수염) */}
-        <g transform={HEAD}>
-          <HeadShape person={person} outfit={outfit} />
-        </g>
+    <g className={motion} style={{ animationDelay: motionDelay ?? (pose === 'stand' || pose === 'hold' ? delay : undefined) }}>
+      {/* 1) 기본 골격 + 옷 (다리 → 몸통 → 팔 순서로 겹친다) */}
+      <Limb at={HIP} len={LEG} angle={p.legL} swing={swingA} outfit={outfit} kind="leg" />
+      <Limb at={HIP} len={LEG} angle={p.legR} swing={swingB} outfit={outfit} kind="leg" />
+      <line x1="50" y1={NECK_TOP} x2={HIP[0]} y2={HIP[1]} stroke={LINE} strokeWidth="5" strokeLinecap="round" />
+      {outfit === 'santa' && <SantaSuit />}
+      {blade && <Scabbard drawn={pose === 'slash'} />}
+      <Limb at={SHOULDER} len={ARM} angle={p.armL} swing={swingB} outfit={outfit} kind="arm" />
+      <Limb at={SHOULDER} len={p.armRLen ?? ARM} angle={p.armR} swing={swingA} outfit={outfit} kind="arm" sword={pose === 'slash'} />
+      {/* 목도리 (팀 색): 목 아래쪽에 얇게 */}
+      <path d="M55,75 L59,90 L53,91 L50,77 Z" fill={scarf} stroke="#0f172a" strokeOpacity="0.3" strokeWidth="1" />
+      <path d="M39,71 Q50,77 61,71 L61,76 Q50,82 39,76 Z" fill={scarf} stroke="#0f172a" strokeOpacity="0.3" strokeWidth="1" />
+      {/* 2) 머리 + 머리 스킨 (모자·수염) */}
+      <g transform={HEAD}>
+        <HeadShape person={person} outfit={outfit} />
       </g>
-    </svg>
+    </g>
   );
 }
